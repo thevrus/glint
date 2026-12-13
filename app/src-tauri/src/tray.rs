@@ -14,7 +14,19 @@ pub fn all_presets(app: &AppHandle) -> Vec<Preset> {
     merge_presets(app.state::<Shared>().store.lock().unwrap().cfg.presets.clone())
 }
 
-fn menu(app: &AppHandle, s: &Snapshot, status: &str, adaptive_on: bool, presets: &[Preset], update: &(String, bool), auto_update: bool) -> tauri::Result<Menu<tauri::Wry>> {
+/// Switches that stay in the menu whether or not a light is connected.
+#[derive(Clone, Copy)]
+struct Opts {
+    camera: bool,
+    login: bool,
+    auto_update: bool,
+}
+
+fn opts(app: &AppHandle) -> Opts {
+    Opts { camera: crate::camera::settings(app).enabled, login: crate::login::cached() == crate::login::Status::On, auto_update: crate::updater::auto(app) }
+}
+
+fn menu(app: &AppHandle, s: &Snapshot, status: &str, adaptive_on: bool, presets: &[Preset], update: &(String, bool), o: Opts) -> tauri::Result<Menu<tauri::Wry>> {
     let mut items: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = vec![];
     if !s.connected {
         items.push(Box::new(MenuItem::with_id(app, "info", "Light not connected", false, None::<&str>)?));
@@ -38,8 +50,11 @@ fn menu(app: &AppHandle, s: &Snapshot, status: &str, adaptive_on: bool, presets:
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
     items.push(Box::new(MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?));
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
+    items.push(Box::new(CheckMenuItem::with_id(app, "camera", "Turn On with Camera", true, o.camera, None::<&str>)?));
+    items.push(Box::new(CheckMenuItem::with_id(app, "login", "Open at Login", true, o.login, None::<&str>)?));
+    items.push(Box::new(PredefinedMenuItem::separator(app)?));
     items.push(Box::new(MenuItem::with_id(app, "update", &update.0, update.1, None::<&str>)?));
-    items.push(Box::new(CheckMenuItem::with_id(app, "update-auto", "Check for Updates Automatically", true, auto_update, None::<&str>)?));
+    items.push(Box::new(CheckMenuItem::with_id(app, "update-auto", "Check for Updates Automatically", true, o.auto_update, None::<&str>)?));
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
     items.push(Box::new(MenuItem::with_id(app, "quit", "Quit", true, Some("CmdOrCtrl+Q"))?));
     let refs: Vec<&dyn IsMenuItem<tauri::Wry>> = items.iter().map(|i| i.as_ref()).collect();
@@ -63,6 +78,11 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
                 crate::updater::clicked(&app);
             } else if id == "update-auto" {
                 crate::updater::toggle_auto(&app);
+            } else if id == "login" {
+                // an XPC round trip: off the main thread, like the light actions below
+                std::thread::spawn(move || crate::login::toggle(&app));
+            } else if id == "camera" {
+                crate::camera::toggle(&app);
             } else {
                 std::thread::spawn(move || crate::tray_action(&app, &id));
             }
@@ -71,7 +91,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     {
         b = b.icon_as_template(true);
     }
-    let m = menu(app, &Snapshot::default(), "", false, &builtins(), &crate::updater::menu_item(), crate::updater::auto(app))?;
+    let m = menu(app, &Snapshot::default(), "", false, &builtins(), &crate::updater::menu_item(), opts(app))?;
     b = b.menu(&m);
     b.build(app)?;
     Ok(())
@@ -87,9 +107,9 @@ pub fn refresh(app: &AppHandle) {
     };
     let presets = all_presets(app);
     let update = crate::updater::menu_item();
-    let auto_update = crate::updater::auto(app);
+    let o = opts(app);
     let sig = format!(
-        "{}|{}|{}|{}|{}|{}|{}|{}|{}",
+        "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
         s.connected,
         s.has_back,
         s.front_on,
@@ -98,7 +118,9 @@ pub fn refresh(app: &AppHandle) {
         status,
         presets.iter().map(|p| format!("{}={}", p.id, p.name)).collect::<Vec<_>>().join(","),
         update.0,
-        auto_update
+        o.auto_update,
+        o.camera,
+        o.login
     );
     {
         let mut last = LAST_SIG.lock().unwrap();
@@ -109,7 +131,7 @@ pub fn refresh(app: &AppHandle) {
     }
     let app2 = app.clone();
     let _ = app.run_on_main_thread(move || {
-        if let (Some(tray), Ok(m)) = (app2.tray_by_id(ID), menu(&app2, &s, &status, on, &presets, &update, auto_update)) {
+        if let (Some(tray), Ok(m)) = (app2.tray_by_id(ID), menu(&app2, &s, &status, on, &presets, &update, o)) {
             let _ = tray.set_menu(Some(m));
         }
     });

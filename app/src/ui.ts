@@ -2,8 +2,10 @@ import { h } from "./dom";
 
 type K = Node | string | null | false | undefined;
 
-export function row(label: K, right?: K, sub?: string): HTMLElement {
-  return h("div", { class: "row" }, h("div", { class: "label" }, label, sub ? h("small", { text: sub }) : null), right ? h("div", { class: "right" }, right) : null);
+/** A label, an optional control on the right, and an optional hint under the label (text, or a `<small>` to update later). */
+export function row(label: K, right?: K, sub?: string | HTMLElement): HTMLElement {
+  const hint = typeof sub === "string" ? h("small", { text: sub }) : sub;
+  return h("div", { class: "row" }, h("div", { class: "label" }, label, hint), right ? h("div", { class: "right" }, right) : null);
 }
 
 /** Full-width row (slider etc.) with a title line and a value on the right. */

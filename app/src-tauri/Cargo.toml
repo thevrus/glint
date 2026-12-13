@@ -19,6 +19,9 @@ block2 = "=0.6.2"
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSArray", "NSError"] }
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["std", "CFCGTypes"] }
 objc2-core-graphics = { version = "=0.3.2", default-features = false, features = ["std", "objc2", "CGBitmapContext", "CGColorSpace", "CGContext", "CGDirectDisplay", "CGDisplayConfiguration", "libc", "CGImage", "CGWindow"] }
+# Lights on with the camera (CoreMediaIO) and Open at Login (SMAppService).
+objc2-core-media-io = { version = "=0.3.2", default-features = false, features = ["std", "CMIOHardware", "CMIOHardwareObject", "CMIOHardwareDevice", "CMIOHardwareSystem"] }
+objc2-service-management = { version = "=0.3.2", default-features = false, features = ["std", "SMAppService", "objc2", "objc2-foundation"] }
 objc2-screen-capture-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-core-graphics", "SCScreenshotManager", "SCShareableContent", "SCStream"] }
 
 [build-dependencies]

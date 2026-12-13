@@ -1,0 +1,214 @@
+---
+import { Image } from 'astro:assets';
+import off from '../assets/hero/lamp-off.png';
+import on from '../assets/hero/lamp-on.png';
+import depth from '../assets/hero/lamp-depth.png';
+
+const widths = [960, 1600, 2400, 3200, 3840, 5120];
+const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 1600px)
+
+// Camera distance of every pixel (near = white), from render/lamp.py --depth.
+// Small and blurred on purpose: it only steers the tilt, it is never shown.
+---
+
+<div
+  id="lamp"
+  class="lamp relative block w-full select-none"
+  role="img"
+  aria-label="Logitech Litra Beam LX light bar, lit"
+  data-depth={depth.src}
+>
+  <div class="lamp-stage relative">
+    <Image src={off} alt="" widths={widths} sizes={sizes} format="avif" quality={94}
+      loading="eager" fetchpriority="high" class="lamp-img lamp-off block h-auto w-full" />
+    <Image src={on} alt="" widths={widths} sizes={sizes} format="avif" quality={94}
+      loading="eager" fetchpriority="high"
+      class="lamp-img lamp-on absolute inset-0 block h-auto w-full" />
+    <canvas class="lamp-img lamp-gl absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
+  </div>
+</div>
+
+<style>
+  /* Feather the sides and top into the black page. The bottom is left open: the
+     pole runs off the bottom of the screen and the render already fades it out. */
+  /* The render carries its own lit wall; its sides and top dissolve into the
+     page's wall tone over a long, eased fade so no edge of the picture shows. */
+  .lamp-img {
+    mask-image:
+      linear-gradient(to right,
+        transparent, rgb(0 0 0 / 0.04) 3%, rgb(0 0 0 / 0.16) 7%, rgb(0 0 0 / 0.36) 11%,
+        rgb(0 0 0 / 0.6) 15%, rgb(0 0 0 / 0.82) 19%, rgb(0 0 0 / 0.95) 23%, #000 26%,
+        #000 74%, rgb(0 0 0 / 0.95) 77%, rgb(0 0 0 / 0.82) 81%, rgb(0 0 0 / 0.6) 85%,
+        rgb(0 0 0 / 0.36) 89%, rgb(0 0 0 / 0.16) 93%, rgb(0 0 0 / 0.04) 97%, transparent),
+      linear-gradient(to bottom,
+        transparent, rgb(0 0 0 / 0.05) 4%, rgb(0 0 0 / 0.2) 9%, rgb(0 0 0 / 0.45) 14%,
+        rgb(0 0 0 / 0.72) 19%, rgb(0 0 0 / 0.9) 24%, #000 30%);
+    mask-composite: intersect;
+  }
+  .lamp { perspective: 1400px; }
+  .lamp-stage { transform-origin: 50% 40%; }
+
+  /* Load: the unlit lamp fades up out of the black (the page slides it in). */
+  :global(html.intro) .lamp-stage > img.lamp-off {
+    opacity: 0;
+    transition: opacity 1800ms var(--ease-lamp);
+  }
+  :global(html.intro.ready) .lamp-stage > img.lamp-off { opacity: 1; }
+
+  /* The WebGL canvas takes over from the still frames once the light is on. */
+  .lamp-gl { visibility: hidden; }
+  :global(html.gl) .lamp-gl { visibility: visible; }
+  :global(html.gl) img.lamp-img { visibility: hidden; }
+
+  .lamp-on {
+    opacity: 0;
+    transition: opacity 260ms var(--ease-lamp);
+  }
+  /* LED soft start: a fast first catch, a beat, then the full rise. */
+  :global(html.lit) img.lamp-on {
+    animation: power-on 2200ms var(--ease-lamp) forwards;
+  }
+  @keyframes power-on {
+    0% { opacity: 0; }
+    6% { opacity: 0.32; }
+    11% { opacity: 0.18; }
+    100% { opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html.lit) img.lamp-on { animation: none; opacity: 1; }
+  }
+</style>
+
+<noscript><style>img.lamp-on { opacity: 1 !important; }</style></noscript>
+
+<script>
+  const root = document.documentElement;
+  const lamp = document.getElementById('lamp')!;
+  const stage = lamp.querySelector<HTMLElement>('.lamp-stage')!;
+  const onImg = lamp.querySelector<HTMLImageElement>('img.lamp-on')!;
+  const canvas = lamp.querySelector<HTMLCanvasElement>('canvas.lamp-gl')!;
+
+  // Light up once, after both frames are decoded, so the fade never shows a
+  // half-loaded image.
+  const imgs = [...lamp.querySelectorAll<HTMLImageElement>('img')];
+  // The dark lamp surfaces first, then switches on.
+  Promise.all(imgs.map((i) => i.decode().catch(() => {}))).then(() => {
+    root.classList.add('ready');
+    setTimeout(() => root.classList.add('lit'), 1800);
+  });
+
+  // ------------------------------------------------------------------ tilt
+  // Two layers of motion toward the pointer, both from the one sharp render:
+  // a small 3D turn of the whole frame, and a depth-map parallax inside it, so
+  // the near end of the lamp slides against the far end like a real object.
+  const canTilt = matchMedia('(any-hover: hover) and (any-pointer: fine)').matches &&
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (canTilt) onImg.addEventListener('animationend', startTilt, { once: true });
+
+  async function startTilt() {
+    const MAX_YAW = 1.2, MAX_PITCH = 0.8; // degrees of whole-frame turn
+    const PARALLAX = [0.016, 0.01];   // depth shift, in fractions of the frame
+    const PIVOT = 0.72;               // depth that stays put (mid-lamp)
+
+    const draw = await initDepth().catch(() => null);
+    const target = { x: 0, y: 0 };
+    const cur = { x: 0, y: 0 };
+    let running = false;
+    let last = 0;
+
+    const tick = (now: number) => {
+      // Critically damped follow: no overshoot, frame-rate independent.
+      const k = 1 - Math.exp(-(now - last) / 180);
+      last = now;
+      cur.x += (target.x - cur.x) * k;
+      cur.y += (target.y - cur.y) * k;
+      stage.style.transform =
+        `rotateY(${(cur.x * MAX_YAW).toFixed(3)}deg) rotateX(${(-cur.y * MAX_PITCH).toFixed(3)}deg)`;
+      draw?.(cur.x * PARALLAX[0], cur.y * PARALLAX[1]);
+      // Sleep once settled; the next pointer move wakes the loop.
+      if (Math.abs(target.x - cur.x) + Math.abs(target.y - cur.y) > 0.0005) {
+        requestAnimationFrame(tick);
+      } else {
+        running = false;
+      }
+    };
+    const wake = () => {
+      if (running) return;
+      running = true;
+      last = performance.now();
+      requestAnimationFrame(tick);
+    };
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      target.x = (e.clientX / innerWidth) * 2 - 1;
+      target.y = (e.clientY / innerHeight) * 2 - 1;
+      wake();
+    }, { passive: true });
+    root.addEventListener('pointerleave', () => { target.x = 0; target.y = 0; wake(); });
+
+    // Draws the lit frame with each pixel shifted by (depth - PIVOT) * offset.
+    // At offset 0 it is the frame itself, so the hand-over is invisible.
+    async function initDepth() {
+      const depthImg = new Image();
+      depthImg.src = lamp.dataset.depth!;
+      await depthImg.decode();
+      const gl = canvas.getContext('webgl', { alpha: false, antialias: false })!;
+      const w = Math.min(onImg.naturalWidth, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      canvas.width = w;
+      canvas.height = Math.round(w * onImg.naturalHeight / onImg.naturalWidth);
+
+      const sh = (type: number, src: string) => {
+        const s = gl.createShader(type)!;
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        return s;
+      };
+      const prog = gl.createProgram()!;
+      gl.attachShader(prog, sh(gl.VERTEX_SHADER, `
+        attribute vec2 p; varying vec2 uv;
+        void main() { uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`));
+      gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `
+        precision highp float;
+        uniform sampler2D img, dep; uniform vec2 off; uniform float pivot; varying vec2 uv;
+        void main() {
+          // Two steps: sample depth where the pixel will come from, not where it lands.
+          vec2 s = uv - off * (texture2D(dep, uv).r - pivot);
+          s = uv - off * (texture2D(dep, s).r - pivot);
+          gl_FragColor = texture2D(img, s);
+        }`));
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('lamp: shader');
+      gl.useProgram(prog);
+
+      gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+      const loc = gl.getAttribLocation(prog, 'p');
+      gl.enableVertexAttribArray(loc);
+      gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+
+      const tex = (unit: number, src: HTMLImageElement, name: string) => {
+        gl.activeTexture(gl.TEXTURE0 + unit);
+        gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, src);
+        gl.uniform1i(gl.getUniformLocation(prog, name), unit);
+      };
+      tex(0, onImg, 'img');
+      tex(1, depthImg, 'dep');
+      gl.uniform1f(gl.getUniformLocation(prog, 'pivot'), PIVOT);
+      const offLoc = gl.getUniformLocation(prog, 'off');
+
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      const draw = (x: number, y: number) => {
+        gl.uniform2f(offLoc, x, y);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      };
+      draw(0, 0);
+      root.classList.add('gl');
+      return draw;
+    }
+  }
+</script>

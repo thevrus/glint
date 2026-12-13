@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  /* The render's background is pure black, so the page is too: no seam. */
+  --color-ink: #000;
+  --color-paper: #f4f1ea;
+  --color-dim: #8d8a84;
+  --color-warm: #ffe7c4;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+  --font-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  --ease-lamp: cubic-bezier(0.2, 0.7, 0.1, 1);
+}
+
+html {
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}

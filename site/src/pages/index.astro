@@ -1,0 +1,130 @@
+---
+import Base from '../layouts/Base.astro';
+import Lamp from '../components/Lamp.astro';
+---
+
+<Base
+  title="Glint: your Litra, from the menu bar"
+  description="A small Mac app for Logitech Litra lights. USB or Bluetooth, straight from the menu bar. No G HUB."
+>
+  <!-- One screen: words on top, the lamp below, its pole running off the bottom edge. -->
+  <main class="room-base relative h-svh min-h-[620px] overflow-hidden">
+    <header style="--d: 1040ms" class="rise relative z-10 flex items-baseline justify-between px-6 pt-6 sm:px-10">
+      <a href={import.meta.env.BASE_URL} class="text-[1.1875rem] font-semibold tracking-[-0.015em]">Glint</a>
+      <a href="https://github.com/thevrus/glint" class="text-[1.0625rem] text-dim transition-colors hover:text-paper">GitHub</a>
+    </header>
+
+    <div class="relative z-10 mx-auto max-w-[52rem] px-6 pt-[clamp(2rem,9svh,7rem)] text-center">
+      <div class="rise" style="--d: 100ms"><h1 class="headline font-display text-[clamp(2.25rem,min(5.4vw,7.5svh),4.5rem)] text-balance font-semibold leading-[1.05] tracking-[-0.022em]">
+        Your Litra, from the menu bar.
+      </h1></div>
+      <p style="--d: 320ms" class="rise mx-auto mt-5 max-w-[34rem] text-[clamp(1.05rem,1.5vw,1.25rem)] leading-snug text-balance text-dim">
+        Front light, back light, presets and Match Screen. No G HUB.
+      </p>
+      <div class="rise" style="--d: 530ms"><a
+        href="https://github.com/thevrus/glint/releases/latest/download/Glint.dmg"
+        class="cta mt-9 inline-block rounded-full px-9 py-[1.125rem] text-[1.0625rem] font-semibold tracking-[-0.005em] text-ink [text-box:trim-both_cap_alphabetic]"
+      >Download for Mac</a></div>
+      <p style="--d: 690ms" class="rise mt-4 text-[0.8125rem] text-balance text-dim">Free. macOS 14 or later, Apple silicon and Intel.</p>
+    </div>
+
+    <div class="absolute inset-x-0 bottom-0 flex justify-center">
+      <div class="relative top-[2%] w-[min(150vw,1600px,128svh)] sm:w-[min(112vw,1600px,128svh)]">
+        <div class="lamp-rise relative"><Lamp /></div>
+      </div>
+    </div>
+  </main>
+</Base>
+
+<style>
+  /* The headline catches the lamp: grey while it is off, warm white once lit. */
+  .headline {
+    color: #a7a39c;
+    transition: color 2400ms var(--ease-lamp) 180ms;
+  }
+  :global(html.lit) .headline { color: var(--color-paper); }
+
+  /* The page is the dark room around the render: the same near-black as the
+     render's unlit wall, so the picture's feathered edges dissolve into it.
+     Fine grain keeps the darkest tones from banding. */
+  .room-base {
+    background:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+      #050404;
+  }
+
+  /* The CTA is lit like the lamp's diffuser: pure white, a faint roll at the
+     bottom edge for depth, a tight shadow straight down, and a soft bloom. */
+  .cta {
+    background: #fff;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.9),
+      inset 0 -2px 3px rgb(0 0 0 / 0.1),
+      0 1px 1px rgb(0 0 0 / 0.5),
+      0 3px 6px -2px rgb(0 0 0 / 0.6),
+      0 0 18px 2px rgb(255 255 255 / 0.2),
+      0 0 44px 8px rgb(255 246 232 / 0.1);
+    transition: box-shadow 400ms var(--ease-lamp), background-color 400ms, scale 120ms ease-out;
+  }
+  .cta:hover {
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.95),
+      inset 0 -2px 3px rgb(0 0 0 / 0.1),
+      0 1px 1px rgb(0 0 0 / 0.5),
+      0 3px 6px -2px rgb(0 0 0 / 0.6),
+      0 0 22px 3px rgb(255 255 255 / 0.3),
+      0 0 60px 12px rgb(255 246 232 / 0.15);
+  }
+  .cta:active {
+    scale: 0.97;
+    box-shadow:
+      inset 0 1px 2px rgb(0 0 0 / 0.14),
+      0 1px 1px rgb(0 0 0 / 0.5),
+      0 0 14px 1px rgb(255 255 255 / 0.16),
+      0 0 36px 6px rgb(255 246 232 / 0.08);
+  }
+  .cta:focus-visible { outline: 2px solid var(--color-warm); outline-offset: 4px; }
+
+  /* Load: the words come up out of the dark as the lamp's light reaches them,
+     top to bottom, in step with its flicker. Gated on html.intro (set by JS),
+     so without JS everything is simply there. */
+  :global(html.intro) .rise {
+    opacity: 0;
+    transform: translateY(0.6rem);
+    filter: blur(6px);
+  }
+  /* Load: the lamp slides up from below the fold, settling before it lights. */
+  :global(html.intro) .lamp-rise { transform: translateY(22%); }
+  :global(html.intro.ready) .lamp-rise {
+    transform: none;
+    transition: transform 2600ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html.intro) .lamp-rise { transform: none; }
+  }
+
+  :global(html.intro.lit) .rise {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    transition:
+      opacity 1500ms var(--ease-lamp) var(--d, 0ms),
+      transform 1900ms var(--ease-lamp) var(--d, 0ms),
+      filter 1500ms var(--ease-lamp) var(--d, 0ms);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html.intro) .rise { transform: none; filter: none; }
+    /* Load: the lamp slides up from below the fold, settling before it lights. */
+  :global(html.intro) .lamp-rise { transform: translateY(22%); }
+  :global(html.intro.ready) .lamp-rise {
+    transform: none;
+    transition: transform 2600ms cubic-bezier(0.33, 1, 0.68, 1);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(html.intro) .lamp-rise { transform: none; }
+  }
+
+
+  :global(html.intro.lit) .rise { transition: opacity 400ms ease var(--d, 0ms); }
+  }
+</style>

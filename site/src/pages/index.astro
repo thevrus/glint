@@ -30,7 +30,7 @@ import Lamp from '../components/Lamp.astro';
 
     <!-- On a phone the frame grows with the screen's height and holds its left
          edge, so the near end of the bar stays in view and the rest runs off. -->
-    <div class="absolute inset-x-0 bottom-0 flex justify-start sm:justify-center">
+    <div class="lamp-light absolute inset-x-0 bottom-0 flex justify-start sm:justify-center">
       <div class="relative w-[max(100vw,52svh)] shrink-0 sm:top-[2%] sm:w-[min(112vw,1600px,128svh)]">
         <div class="lamp-rise relative"><Lamp /></div>
       </div>
@@ -54,6 +54,12 @@ import Lamp from '../components/Lamp.astro';
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
       #050404;
   }
+
+  /* The render is the lamp alone on pure black. Screened onto the page, its black
+     adds nothing and only the light shows, so the page's own tone and grain run
+     unbroken behind the lamp with no frame to see. On this outer box: the
+     transforms inside would isolate the blend from the page. */
+  .lamp-light { mix-blend-mode: screen; }
 
   /* The CTA is lit like the lamp's diffuser: pure white, a faint roll at the
      bottom edge for depth, a tight shadow straight down, and a soft bloom. */

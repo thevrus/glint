@@ -3,13 +3,13 @@ import { Image, getImage } from 'astro:assets';
 import off from '../assets/hero/lamp-off.png';
 import on from '../assets/hero/lamp-on.png';
 import depth from '../assets/hero/lamp-depth.png';
-// Phones get their own frame, cut from the same render (crop.cjs in render/): the
-// near half of the bar, the logo and the pole, so the lamp is about twice the size.
+// Phones get their own frame, cut from the same render (x 8%, width 58%, full
+// height): the near half of the bar, the logo and the pole, about twice the size.
 import phoneOff from '../assets/hero/phone/lamp-off.png';
 import phoneOn from '../assets/hero/phone/lamp-on.png';
 import phoneDepth from '../assets/hero/phone/lamp-depth.png';
 
-const widths = [960, 1600, 2400, 3200, 3840, 5120];
+const widths = [960, 1600, 2400, 3200, 3840];
 // The lamp is min(112vw, 1600px, 128svh) wide from the sm breakpoint up.
 const sizes = '(min-width: 1430px) 1600px, 112vw';
 
@@ -58,38 +58,28 @@ const phone = { off: await srcset(phoneOff), on: await srcset(phoneOn) };
   /* The render carries its own lit wall; its sides and top dissolve into the
      page's wall tone over a long, eased fade so no edge of the picture shows. */
   .lamp-img {
+    /* The render is the lamp alone on black. Feather just past its bloom so the
+       frame's edge never shows against the page's grain; the bar's ends (16%
+       and 84% across, 17% down at the far end) stay clear of the fades. */
     mask-image:
       linear-gradient(to right,
-        transparent, rgb(0 0 0 / 0.04) 3%, rgb(0 0 0 / 0.16) 7%, rgb(0 0 0 / 0.36) 11%,
-        rgb(0 0 0 / 0.6) 15%, rgb(0 0 0 / 0.82) 19%, rgb(0 0 0 / 0.95) 23%, #000 26%,
-        #000 74%, rgb(0 0 0 / 0.95) 77%, rgb(0 0 0 / 0.82) 81%, rgb(0 0 0 / 0.6) 85%,
-        rgb(0 0 0 / 0.36) 89%, rgb(0 0 0 / 0.16) 93%, rgb(0 0 0 / 0.04) 97%, transparent),
+        transparent, rgb(0 0 0 / 0.2) 2%, rgb(0 0 0 / 0.5) 4.5%, rgb(0 0 0 / 0.8) 7%,
+        rgb(0 0 0 / 0.95) 9%, #000 10.5%, #000 89.5%, rgb(0 0 0 / 0.95) 91%,
+        rgb(0 0 0 / 0.8) 93%, rgb(0 0 0 / 0.5) 95.5%, rgb(0 0 0 / 0.2) 98%, transparent),
       linear-gradient(to bottom,
-        transparent, rgb(0 0 0 / 0.05) 4%, rgb(0 0 0 / 0.2) 9%, rgb(0 0 0 / 0.45) 14%,
-        rgb(0 0 0 / 0.72) 19%, rgb(0 0 0 / 0.9) 24%, #000 30%);
+        transparent, rgb(0 0 0 / 0.2) 2%, rgb(0 0 0 / 0.5) 4.5%, rgb(0 0 0 / 0.8) 7%,
+        rgb(0 0 0 / 0.95) 9%, #000 10.5%);
     mask-composite: intersect;
   }
-  /* The phone frame: the bar runs cleanly off the right edge. Above it, the light
-     on the wall falls away into the page as in one room: the fade runs parallel
-     to the bar (339deg, square to its 21 degree rise), so it ends evenly along
-     the bar's top edge (about 55% along the gradient at both ends) and never
-     dims the bar itself. A short eased fade softens the left edge, outside the
-     bar's near end (17% in), and a short one closes the top edge, above the
-     bar's far end (22% down). */
+  /* The phone frame: the bar runs cleanly off the right edge; left and top, a
+     short feather past the bloom (the bar's near end is 13% in). */
   @media (max-width: 639px) {
     .lamp-img {
       mask-image:
         linear-gradient(to right,
-          transparent, rgb(0 0 0 / 0.03) 2%, rgb(0 0 0 / 0.1) 4%, rgb(0 0 0 / 0.22) 6%,
-          rgb(0 0 0 / 0.38) 8%, rgb(0 0 0 / 0.56) 10%, rgb(0 0 0 / 0.73) 12%,
-          rgb(0 0 0 / 0.87) 14%, rgb(0 0 0 / 0.96) 15.5%, #000 16.5%),
-        linear-gradient(339deg,
-          #000 56%, rgb(0 0 0 / 0.95) 60%, rgb(0 0 0 / 0.86) 64.5%, rgb(0 0 0 / 0.72) 69%,
-          rgb(0 0 0 / 0.55) 73.5%, rgb(0 0 0 / 0.38) 78%, rgb(0 0 0 / 0.23) 82.5%,
-          rgb(0 0 0 / 0.12) 87%, rgb(0 0 0 / 0.05) 91%, transparent 96%),
+          transparent, rgb(0 0 0 / 0.2) 2%, rgb(0 0 0 / 0.5) 4%, rgb(0 0 0 / 0.8) 6%, #000 8.5%),
         linear-gradient(to bottom,
-          transparent, rgb(0 0 0 / 0.15) 2%, rgb(0 0 0 / 0.4) 4.5%, rgb(0 0 0 / 0.7) 7%,
-          rgb(0 0 0 / 0.9) 9.5%, #000 12%);
+          transparent, rgb(0 0 0 / 0.2) 2%, rgb(0 0 0 / 0.5) 4.5%, rgb(0 0 0 / 0.8) 7%, #000 10%);
     }
   }
   .lamp { perspective: 1400px; }

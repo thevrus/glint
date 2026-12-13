@@ -62,16 +62,59 @@ pub fn list(api: &HidApi) -> Vec<Info> {
         let Some(&(pid, name, has_back)) = MODELS.iter().find(|m| m.0 == d.product_id()) else { continue };
         // One physical light exposes several HID collections; keep the vendor one.
         let vendor = d.usage_page() == USAGE_PAGE;
-        let serial = d.serial_number().unwrap_or("").to_string();
-        if let Some(e) = out.iter_mut().find(|e| e.pid == pid && e.serial == serial) {
-            if vendor { e.path = d.path().to_string_lossy().into(); }
+        let info = Info { name: name.into(), pid, path: d.path().to_string_lossy().into(), serial: d.serial_number().unwrap_or("").to_string(), has_back };
+        // another collection of a light already listed, over the same link
+        if let Some(e) = out.iter_mut().find(|e| e.pid == pid && e.same_lamp(&info)) {
+            if vendor { e.path = info.path; }
             continue;
         }
-        out.push(Info { name: name.into(), pid, path: d.path().to_string_lossy().into(), serial, has_back });
+        out.push(info);
     }
-    // Prefer the Bluetooth entry; the OS may report no serial, so never rely on it.
-    out.sort_by_key(|i| if i.pid == 0xb903 { 0 } else { 1 });
+    one_link_each(&mut out);
     out
+}
+
+/// One light plugged in by USB and paired over Bluetooth at once: keep the Bluetooth link.
+fn one_link_each(out: &mut Vec<Info>) {
+    // Only possible when both report the same serial.
+    let bt: Vec<String> = out.iter().filter(|i| is_bluetooth(i.pid) && !i.serial.is_empty()).map(|i| i.serial.clone()).collect();
+    out.retain(|i| is_bluetooth(i.pid) || !bt.contains(&i.serial));
+    // A Bluetooth link may report no serial, so its USB link cannot be matched by serial: take
+    // one USB light of the same model as that light. With one light on each link this
+    // undercounts, never double-drives one light.
+    for blind in out.iter().filter(|i| is_bluetooth(i.pid) && i.serial.is_empty()).map(|i| i.pid).collect::<Vec<_>>() {
+        if let Some(k) = out.iter().position(|i| bluetooth_twin(i.pid) == Some(blind)) {
+            out.remove(k);
+        }
+    }
+    // Bluetooth first; the order is otherwise stable, so the first light stays first.
+    out.sort_by_key(|i| if is_bluetooth(i.pid) { 0 } else { 1 });
+}
+
+fn is_bluetooth(pid: u16) -> bool {
+    matches!(pid, 0xb901 | 0xb903)
+}
+
+/// The Bluetooth pid of a USB model, for models that have both links.
+fn bluetooth_twin(pid: u16) -> Option<u16> {
+    match pid { 0xc901 => Some(0xb901), 0xc903 => Some(0xb903), _ => None }
+}
+
+impl Info {
+    /// The same physical light. On macOS every usage of one device has the same path; elsewhere
+    /// the collections differ in path but share a serial, and so do one light's USB and
+    /// Bluetooth links. A Bluetooth light may report no serial at all, so an empty one never
+    /// matches: two such lights stay two lights.
+    pub fn same_lamp(&self, other: &Info) -> bool {
+        self.path == other.path || (!self.serial.is_empty() && self.serial == other.serial)
+    }
+
+    /// `same_lamp`, or `other` is a Bluetooth link with no serial of the model this USB light
+    /// is: maybe this light paired as well. Counted as the same, as `list` does, so a light
+    /// open over USB is never opened a second time over Bluetooth.
+    pub fn may_be_same_lamp(&self, other: &Info) -> bool {
+        self.same_lamp(other) || (other.serial.is_empty() && bluetooth_twin(self.pid) == Some(other.pid))
+    }
 }
 
 pub struct Light {
@@ -99,6 +142,19 @@ impl Light {
     pub fn open_first(api: &HidApi) -> Result<Light> {
         let info = list(api).into_iter().next().ok_or(Error::NotFound)?;
         Light::open(api, &info)
+    }
+
+    /// Every light that answers. A light that fails to open is skipped, unless none open.
+    pub fn open_all(api: &HidApi) -> Result<Vec<Light>> {
+        let mut out = vec![];
+        let mut err = Error::NotFound;
+        for info in list(api) {
+            match Light::open(api, &info) {
+                Ok(l) => out.push(l),
+                Err(e) => err = e,
+            }
+        }
+        if out.is_empty() { Err(err) } else { Ok(out) }
     }
 
     /// Send a HID++ long report and wait for the matching reply; returns payload after the 4-byte header.
@@ -170,5 +226,41 @@ impl Light {
     pub fn set_back_color(&self, rgb: [u8; 3]) -> Result<()> {
         let all: Vec<(u8, [u8; 3])> = (1..=7).map(|z| (z, rgb)).collect();
         self.set_back_zones(&all)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info(pid: u16, path: &str, serial: &str) -> Info {
+        Info { name: String::new(), pid, path: path.into(), serial: serial.into(), has_back: true }
+    }
+    fn links(mut v: Vec<Info>) -> Vec<(u16, String)> {
+        one_link_each(&mut v);
+        v.into_iter().map(|i| (i.pid, i.path)).collect()
+    }
+
+    #[test]
+    fn one_light_on_both_links_is_one_light() {
+        assert_eq!(links(vec![info(0xc903, "usb", "S1"), info(0xb903, "bt", "S1")]), [(0xb903, "bt".into())]);
+        // no serial over Bluetooth: still not counted twice
+        assert_eq!(links(vec![info(0xc903, "usb", "S1"), info(0xb903, "bt", "")]), [(0xb903, "bt".into())]);
+    }
+
+    #[test]
+    fn different_lights_stay_apart() {
+        assert_eq!(links(vec![info(0xc903, "a", "S1"), info(0xc903, "b", "S2")]).len(), 2);
+        assert_eq!(links(vec![info(0xc903, "usb", "S1"), info(0xb903, "bt", "S2")]).len(), 2);
+        // a serial-less Bluetooth Beam LX leaves a USB Beam alone
+        assert_eq!(links(vec![info(0xc901, "usb", "S1"), info(0xb903, "bt", "")]).len(), 2);
+    }
+
+    #[test]
+    fn a_serial_less_bluetooth_link_may_be_an_open_usb_light() {
+        let usb = info(0xc903, "usb", "S1");
+        assert!(usb.may_be_same_lamp(&info(0xb903, "bt", "")));
+        assert!(!usb.may_be_same_lamp(&info(0xb903, "bt", "S2")));
+        assert!(!info(0xc901, "usb", "S1").may_be_same_lamp(&info(0xb903, "bt", "")));
     }
 }

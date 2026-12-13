@@ -4,6 +4,8 @@ import { listen } from "@tauri-apps/api/event";
 export interface State {
   connected: boolean;
   model: string;
+  /** How many lights are connected; every one gets each command. */
+  lights: number;
   hasBack: boolean;
   frontOn: boolean;
   brightness: number;
@@ -18,6 +20,8 @@ export interface Preset {
   id: string;
   name: string;
   builtin: boolean;
+  /** A built-in the user has changed; deleting it brings the original back. */
+  edited: boolean;
   icon: string;
   frontOn: boolean;
   brightness: number;

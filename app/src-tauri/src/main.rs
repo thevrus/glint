@@ -48,10 +48,6 @@ fn notice(app: &AppHandle, msg: String) {
     let _ = app.emit("notice", msg);
 }
 
-fn hex7(zones: &[String]) -> Vec<[u8; 3]> {
-    (0..store::ZONES).map(|i| zones.get(i).and_then(|h| parse_hex(h)).unwrap_or([255, 255, 255])).collect()
-}
-
 // ---------------------------------------------------------------- commands
 
 #[tauri::command]
@@ -134,53 +130,23 @@ fn presets_changed(app: &AppHandle) {
 }
 
 pub fn apply_preset_by_id(app: &AppHandle, id: &str) -> Res<()> {
-    let p = tray::all_presets(app).into_iter().find(|p| p.id == id).ok_or("Preset not found.")?;
+    let p = find_preset(app, id)?.clamped();
     // The preset sets the zones itself, so no restore first.
     screen::stop(app, false);
     let has_back = app.state::<Shared>().snap.lock().unwrap().has_back;
-    let zones = hex7(&p.zones);
-    // a preset from an older or hand-edited config may hold a temperature the light refuses
-    let t = ((p.temperature + 50) / 100 * 100).clamp(2700, 6500);
-    let (b, fo, bb, bo) = (p.brightness, p.front_on, p.back_brightness, p.back_on);
     adaptive::manual(app);
-    run(
-        app,
-        move |l| {
-            // Whatever the preset turns off goes dark first, so its other values never show on
-            // the way out (Cool Focus's pale blue zones flashing after Video Call). Whatever it
-            // turns on comes on last, already holding the new values.
-            if !fo {
-                l.set_on(false)?;
-            }
-            if has_back && !bo {
-                l.set_back_on(false)?;
-            }
-            l.set_brightness(b)?;
-            l.set_temperature(t)?;
-            if has_back {
-                l.set_back_brightness(bb)?;
-                let list: Vec<(u8, [u8; 3])> = zones.iter().enumerate().map(|(i, c)| (i as u8 + 1, *c)).collect();
-                l.set_back_zones(&list)?;
-                // off again after the colours, in case committing them wakes the strip
-                l.set_back_on(bo)?;
-            }
-            if fo {
-                l.set_on(true)?;
-            }
-            Ok(())
-        },
-        |s| {
-            s.brightness = b;
-            s.temperature = t;
-            s.front_on = fo;
-            if has_back {
-                s.back_brightness = bb;
-                s.back_on = bo;
-                s.zones = p.zones.clone();
-                device::save_zones(app, p.zones.clone());
-            }
-        },
-    )
+    let q = p.clone();
+    run(app, move |l| device::apply_to(l, &q), |s| {
+        s.brightness = p.brightness;
+        s.temperature = p.temperature;
+        s.front_on = p.front_on;
+        if has_back {
+            s.back_brightness = p.back_brightness;
+            s.back_on = p.back_on;
+            s.zones = p.zones.clone();
+            device::save_zones(app, p.zones);
+        }
+    })
 }
 
 #[tauri::command]
@@ -188,57 +154,88 @@ async fn apply_preset(app: AppHandle, id: String) -> Res<()> {
     apply_preset_by_id(&app, &id)
 }
 
-#[tauri::command]
-fn save_preset(app: AppHandle, name: String) -> Res<Preset> {
-    let sh = app.state::<Shared>();
-    let mut s = sh.snap.lock().unwrap().clone();
+/// A preset holding what the lights show now.
+fn current_preset(app: &AppHandle, id: String, name: String, icon: String) -> Preset {
+    let mut p = device::preset_of(&app.state::<Shared>().snap.lock().unwrap());
     // While Match Screen runs the snapshot holds a screen frame; a preset keeps the user's own colours.
     if let Some(z) = screen::saved_zones() {
-        s.zones = z;
+        p.zones = store::zones_or_default(z);
     }
+    Preset { id, name, icon, ..p }
+}
+
+fn preset_name(name: &str) -> Res<String> {
     let name = name.trim();
     if name.is_empty() {
         return Err("Give the preset a name.".into());
     }
-    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
-    let p = Preset {
-        id: format!("u{ms}"),
-        name: name.chars().take(32).collect(),
-        builtin: false,
-        icon: "slider".into(),
-        front_on: s.front_on,
-        brightness: s.brightness,
-        temperature: s.temperature,
-        back_on: s.back_on,
-        back_brightness: s.back_brightness,
-        zones: store::zones_or_default(s.zones),
-    };
+    Ok(name.chars().take(32).collect())
+}
+
+/// Put `p` in the saved list, replacing the entry with its id. A built-in's id stores the
+/// user's version of that built-in.
+fn store_preset(app: &AppHandle, mut p: Preset) {
+    // derived on the way out by merge_presets, never stored
+    p.builtin = false;
+    p.edited = false;
     {
+        let sh = app.state::<Shared>();
         let mut st = sh.store.lock().unwrap();
-        st.cfg.presets.push(p.clone());
+        match st.cfg.presets.iter_mut().find(|q| q.id == p.id) {
+            Some(q) => *q = p,
+            None => st.cfg.presets.push(p),
+        }
         st.save();
     }
-    presets_changed(&app);
+    presets_changed(app);
+}
+
+fn find_preset(app: &AppHandle, id: &str) -> Res<Preset> {
+    tray::all_presets(app).into_iter().find(|p| p.id == id).ok_or_else(|| "Preset not found.".into())
+}
+
+#[tauri::command]
+fn save_preset(app: AppHandle, name: String) -> Res<Preset> {
+    let name = preset_name(&name)?;
+    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis()).unwrap_or(0);
+    let p = current_preset(&app, format!("u{ms}"), name, "slider".into());
+    store_preset(&app, p.clone());
     Ok(p)
+}
+
+/// Overwrite a preset, built-in or not, with what the lights show now. Name and icon stay.
+#[tauri::command]
+fn update_preset(app: AppHandle, id: String) -> Res<()> {
+    let old = find_preset(&app, &id)?;
+    let sh = app.state::<Shared>();
+    let (connected, has_back) = {
+        let s = sh.snap.lock().unwrap();
+        (s.connected, s.has_back)
+    };
+    if !connected {
+        return Err("Connect a light to update a preset.".into());
+    }
+    let mut p = current_preset(&app, old.id.clone(), old.name.clone(), old.icon.clone());
+    // no back light connected: the preset's back light stays as it was
+    if !has_back {
+        p.back_on = old.back_on;
+        p.back_brightness = old.back_brightness;
+        p.zones = old.zones;
+    }
+    store_preset(&app, p);
+    Ok(())
 }
 
 #[tauri::command]
 fn rename_preset(app: AppHandle, id: String, name: String) -> Res<()> {
-    let name = name.trim();
-    if name.is_empty() {
-        return Err("Give the preset a name.".into());
-    }
-    {
-        let sh = app.state::<Shared>();
-        let mut st = sh.store.lock().unwrap();
-        let p = st.cfg.presets.iter_mut().find(|p| p.id == id).ok_or("Preset not found.")?;
-        p.name = name.chars().take(32).collect();
-        st.save();
-    }
-    presets_changed(&app);
+    let name = preset_name(&name)?;
+    let mut p = find_preset(&app, &id)?;
+    p.name = name;
+    store_preset(&app, p);
     Ok(())
 }
 
+/// Delete a preset of the user's own, or put a changed built-in back as it shipped.
 #[tauri::command]
 fn delete_preset(app: AppHandle, id: String) -> Res<()> {
     {
@@ -318,6 +315,7 @@ fn main() {
             list_presets,
             apply_preset,
             save_preset,
+            update_preset,
             rename_preset,
             delete_preset,
             retry_connect,
@@ -337,7 +335,7 @@ fn main() {
             let dir = app.path().app_config_dir()?;
             let mut store = Store::load(dir);
             store.cfg.adaptive.sanitize();
-            let zones = store.cfg.zones.clone().unwrap_or_else(store::default_zones);
+            let zones = store.cfg.zones_or_white();
             let (tx, rx) = mpsc::channel();
             let (atx, arx) = mpsc::channel();
             let (stx, srx) = mpsc::channel::<()>();

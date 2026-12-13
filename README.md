@@ -63,10 +63,19 @@ cargo install --path core
 glint                      # current state
 glint on
 glint off
+glint toggle               # flip the front light
 glint brightness 250       # lumens, 30 to 400
-glint temp 4400            # kelvin, 2700 to 6500 in steps of 100
+glint brightness 60%       # percent of that range
+glint brightness +50       # relative, lumens (-50 to dim)
+glint brightness -10%      # relative, percentage points of the range
+glint temp 4400            # kelvin, 2700 to 6500, rounded to steps of 100
+glint temp +300            # relative, kelvin (-300 to warm)
 glint back-on
-glint back-brightness 70   # percent
+glint back-off
+glint back-toggle          # flip the back light
+glint back-brightness 70   # percent, 1 to 100
+glint back-brightness +10  # relative, percentage points (-10 to dim)
+glint --all toggle         # every light, all set to the opposite of the first
 glint back-color ff5a3c    # all zones
 glint back-color ff5a3c 3  # zone 3 only, 1 to 7 from the left
 glint back-zones ff0000 ff8000 ffff00 00ff00 00ffff 0000ff ff00ff   # all seven at once

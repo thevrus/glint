@@ -272,12 +272,17 @@ function paintPresets() {
 const manageList = h("div", { class: "group" });
 function paintManage() {
   manageList.replaceChildren();
-  const mine = presets.filter((p) => !p.builtin);
-  if (!mine.length) manageList.append(h("div", { class: "row" }, h("span", { class: "label none-inline", text: "No saved presets yet." })));
-  for (const p of mine) {
-    manageList.append(h("div", { class: "row" }, h("span", { class: "label", text: p.name }),
+  for (const p of presets) {
+    // A built-in can be changed and put back, never deleted; the user's own can be deleted.
+    // Both are delete_preset: for a built-in it drops the user's version.
+    const del = () => void call("delete_preset", { id: p.id });
+    const last = p.builtin
+      ? p.edited ? h("button", { type: "button", class: "btn small", text: "Reset", title: "Back to how it shipped", "aria-label": `Reset ${p.name}`, onClick: del }) : null
+      : h("button", { type: "button", class: "btn small danger", "aria-label": `Delete ${p.name}`, onClick: del }, icon("trash", 16));
+    manageList.append(h("div", { class: "row" }, h("span", { class: "label" }, p.name, p.edited ? h("small", { text: "Changed" }) : null),
+      h("button", { type: "button", class: "btn small", text: "Update", title: "Replace with the current settings", "aria-label": `Update ${p.name} to the current settings`, onClick: () => void call("update_preset", { id: p.id }) }),
       h("button", { type: "button", class: "btn small", text: "Rename", onClick: async () => { const n = await askName("Rename Preset", p.name, "Rename"); if (n) void call("rename_preset", { id: p.id, name: n }); } }),
-      h("button", { type: "button", class: "btn small danger", "aria-label": `Delete ${p.name}`, onClick: () => void call("delete_preset", { id: p.id }) }, icon("trash", 16))));
+      last));
   }
 }
 // The same update item as the menu bar icon, for anyone who looks for it here first.
@@ -438,8 +443,9 @@ function paintSub() {
     return;
   }
   const link = st?.connected ? (st.model.includes("Bluetooth") ? "Bluetooth" : "USB") : "";
+  const count = st?.connected && st.lights > 1 ? `${st.lights} lights` : "";
   const auto = !av?.settings.enabled ? "" : av.pausedText ? "Adaptive paused" : "Adaptive";
-  sub.textContent = [link, auto].filter(Boolean).join(" · ");
+  sub.textContent = [link, count, auto].filter(Boolean).join(" · ");
 }
 function renderAdaptive(v: AdaptiveView) {
   av = v;

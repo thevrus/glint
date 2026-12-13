@@ -11,6 +11,9 @@ pub struct Preset {
     pub name: String,
     #[serde(default)]
     pub builtin: bool,
+    /// A built-in preset the user has changed. Set on the way out, never read from the file.
+    #[serde(default, skip_deserializing)]
+    pub edited: bool,
     #[serde(default)]
     pub icon: String,
     pub front_on: bool,
@@ -31,6 +34,24 @@ pub struct Config {
     pub skip_update_check: bool,
     /// A version the user chose to skip: background checks do not open the update window for it.
     pub skip_version: Option<String>,
+}
+
+impl Preset {
+    /// Values the light accepts. A preset from an older or hand-edited config may hold ones it
+    /// refuses.
+    pub fn clamped(mut self) -> Self {
+        self.brightness = self.brightness.clamp(30, 400);
+        self.temperature = snap_temp(self.temperature);
+        self.back_brightness = self.back_brightness.clamp(1, 100);
+        self
+    }
+}
+
+impl Config {
+    /// The saved zone colours, or white.
+    pub fn zones_or_white(&self) -> Vec<String> {
+        self.zones.clone().unwrap_or_else(default_zones)
+    }
 }
 
 pub struct Store {
@@ -80,6 +101,16 @@ pub fn default_zones() -> Vec<String> {
     vec!["#ffffff".to_string(); ZONES]
 }
 
+/// The light takes temperatures in steps of 100 K inside its range; anything else is refused.
+pub fn snap_temp(k: u16) -> u16 {
+    ((k + 50) / 100 * 100).clamp(2700, 6500)
+}
+
+/// The seven zones numbered 1..=7, as the light takes them. A bad or missing colour is white.
+pub fn numbered(zones: &[String]) -> Vec<(u8, [u8; 3])> {
+    (0..ZONES).map(|i| (i as u8 + 1, zones.get(i).and_then(|h| parse_hex(h)).unwrap_or([255; 3]))).collect()
+}
+
 /// A zone list of the wrong length is not trusted: start again from white.
 pub fn zones_or_default(zones: Vec<String>) -> Vec<String> {
     if zones.len() == ZONES { zones } else { default_zones() }
@@ -100,6 +131,7 @@ pub fn builtins() -> Vec<Preset> {
         id: id.into(),
         name: name.into(),
         builtin: true,
+        edited: false,
         icon: icon.into(),
         front_on: fo,
         brightness: br,
@@ -118,9 +150,49 @@ pub fn builtins() -> Vec<Preset> {
     ]
 }
 
+/// The built-in presets, each replaced by the user's version if they changed it, then the
+/// user's own. A changed built-in is stored with the built-in's id and keeps its place.
+pub fn merge_presets(saved: Vec<Preset>) -> Vec<Preset> {
+    let mut out: Vec<Preset> = builtins()
+        .into_iter()
+        .map(|b| match saved.iter().find(|u| u.id == b.id) {
+            Some(u) => Preset { builtin: true, edited: true, icon: b.icon, ..u.clone() },
+            None => b,
+        })
+        .collect();
+    let ids: Vec<String> = out.iter().map(|b| b.id.clone()).collect();
+    out.extend(saved.into_iter().filter(|u| !ids.contains(&u.id)));
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn saved(id: &str, name: &str, brightness: u16) -> Preset {
+        Preset { id: id.into(), name: name.into(), brightness, builtin: false, edited: false, icon: "slider".into(), ..builtins()[0].clone() }
+    }
+
+    #[test]
+    fn a_changed_builtin_replaces_the_original_in_place() {
+        let all = merge_presets(vec![saved("u1", "Mine", 100), saved("warm", "My Warm", 333)]);
+        assert_eq!(all.len(), builtins().len() + 1);
+        let warm = &all[1];
+        assert_eq!((warm.id.as_str(), warm.name.as_str(), warm.brightness), ("warm", "My Warm", 333));
+        assert!(warm.builtin && warm.edited);
+        assert_eq!(warm.icon, "bulb", "keeps the built-in's icon");
+        assert!(!all[0].edited);
+        assert_eq!(all.last().unwrap().id, "u1");
+        assert!(!all.last().unwrap().builtin);
+    }
+
+    #[test]
+    fn edited_is_never_read_from_the_config() {
+        let mut p = saved("u1", "Mine", 100);
+        p.edited = true;
+        let back: Preset = serde_json::from_str(&serde_json::to_string(&p).unwrap()).unwrap();
+        assert!(!back.edited);
+    }
 
     #[test]
     fn hex_parses_only_six_hex_digits() {

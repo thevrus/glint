@@ -1,7 +1,7 @@
 //! Menu bar / system tray icon and menu. The tray process is the app: it stays alive
 //! with no window, and the menu is rebuilt only when something it shows has changed.
 use crate::device::{Shared, Snapshot};
-use crate::store::{builtins, Preset};
+use crate::store::{builtins, merge_presets, Preset};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::tray::TrayIconBuilder;
@@ -11,9 +11,7 @@ const ID: &str = "main";
 static LAST_SIG: Mutex<String> = Mutex::new(String::new());
 
 pub fn all_presets(app: &AppHandle) -> Vec<Preset> {
-    let mut p = builtins();
-    p.extend(app.state::<Shared>().store.lock().unwrap().cfg.presets.clone());
-    p
+    merge_presets(app.state::<Shared>().store.lock().unwrap().cfg.presets.clone())
 }
 
 fn menu(app: &AppHandle, s: &Snapshot, status: &str, adaptive_on: bool, presets: &[Preset], update: &(String, bool), auto_update: bool) -> tauri::Result<Menu<tauri::Wry>> {

@@ -4,7 +4,7 @@ use crate::device::{Shared, Snapshot};
 use crate::store::{builtins, merge_presets, Preset};
 use std::sync::Mutex;
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::tray::TrayIconBuilder;
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
 const ID: &str = "main";
@@ -48,6 +48,14 @@ fn menu(app: &AppHandle, s: &Snapshot, status: &str, adaptive_on: bool, presets:
         items.push(Box::new(Submenu::with_items(app, "Presets", true, &refs)?));
     }
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
+    settings_items(app, &mut items, update, o)?;
+    let refs: Vec<&dyn IsMenuItem<tauri::Wry>> = items.iter().map(|i| i.as_ref()).collect();
+    Menu::with_items(app, &refs)
+}
+
+/// Window, switches, updates and Quit: the end of the right-click menu, and the whole of the
+/// menu behind the panel's ⋯ button.
+fn settings_items(app: &AppHandle, items: &mut Vec<Box<dyn IsMenuItem<tauri::Wry>>>, update: &(String, bool), o: Opts) -> tauri::Result<()> {
     items.push(Box::new(MenuItem::with_id(app, "show", "Show Window", true, None::<&str>)?));
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
     items.push(Box::new(CheckMenuItem::with_id(app, "camera", "Turn On with Camera", true, o.camera, None::<&str>)?));
@@ -56,7 +64,13 @@ fn menu(app: &AppHandle, s: &Snapshot, status: &str, adaptive_on: bool, presets:
     items.push(Box::new(MenuItem::with_id(app, "update", &update.0, update.1, None::<&str>)?));
     items.push(Box::new(CheckMenuItem::with_id(app, "update-auto", "Check for Updates Automatically", true, o.auto_update, None::<&str>)?));
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
-    items.push(Box::new(MenuItem::with_id(app, "quit", "Quit", true, Some("CmdOrCtrl+Q"))?));
+    items.push(Box::new(MenuItem::with_id(app, "quit", "Quit Glint", true, Some("CmdOrCtrl+Q"))?));
+    Ok(())
+}
+
+pub fn settings_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let mut items: Vec<Box<dyn IsMenuItem<tauri::Wry>>> = vec![];
+    settings_items(app, &mut items, &crate::updater::menu_item(), opts(app))?;
     let refs: Vec<&dyn IsMenuItem<tauri::Wry>> = items.iter().map(|i| i.as_ref()).collect();
     Menu::with_items(app, &refs)
 }
@@ -66,10 +80,19 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let mut b = TrayIconBuilder::with_id(ID)
         .icon(icon)
         .tooltip("Glint")
-        .show_menu_on_left_click(true)
+        // Left click drops the panel; right click keeps the native menu.
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(|tray, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Down, rect, .. } = e {
+                crate::popover::toggle(tray.app_handle(), rect);
+            }
+        })
         .on_menu_event(|app, event| {
             let id = event.id.as_ref().to_string();
             let app = app.clone();
+            if id != "update-auto" && id != "login" && id != "camera" {
+                crate::popover::hide(&app);
+            }
             if id == "show" {
                 crate::show_window(&app);
             } else if id == "quit" {

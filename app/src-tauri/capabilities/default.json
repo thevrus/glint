@@ -1,8 +1,8 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main-capability",
-  "description": "Main and update windows: events and dragging the overlay title bar",
-  "windows": ["main", "update"],
+  "description": "Main, update and menu bar windows: events and dragging the overlay title bar",
+  "windows": ["main", "update", "popover"],
   "permissions": [
     "core:event:default",
     "core:window:default",

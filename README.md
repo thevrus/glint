@@ -30,7 +30,7 @@ I wanted to turn the light on before a call, pick a colour for the back, and hav
 - **Effects.** Rainbow, Aurora, Ocean, Ember and Breathe animate the back light.
 - **Adaptive.** Cool and bright by day, warm and dim at night, switching at the two times you pick.
 - **Presets.** Six built in, plus your own.
-- **Menu bar.** Toggle lights and apply presets without opening a window.
+- **Menu bar.** Click the icon for a panel: tap a light to toggle it, drag across it to dim, pick a colour temperature or preset, and turn Adaptive on or off. Right-click for the full menu.
 - **CLI.** One `glint` binary for scripts and shortcuts.
 
 It reconnects on its own after sleep or a dropped Bluetooth link. The only network request it makes is a daily check for a new version on GitHub, which you can turn off in the menu bar.

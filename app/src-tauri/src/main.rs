@@ -5,6 +5,7 @@ mod camera;
 mod device;
 mod effects;
 mod login;
+mod popover;
 mod screen;
 mod store;
 mod tray;
@@ -341,7 +342,11 @@ fn main() {
             camera::get_camera,
             camera::set_camera,
             login::get_login,
-            login::set_login
+            login::set_login,
+            popover::popover_fit,
+            popover::popover_close,
+            popover::popover_open_window,
+            popover::popover_menu
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -369,6 +374,7 @@ fn main() {
             });
             let handle = app.handle().clone();
             tray::init(&handle)?;
+            popover::init(&handle);
             device::spawn(handle.clone(), rx);
             adaptive::spawn(handle.clone(), arx);
             camera::spawn(handle.clone());

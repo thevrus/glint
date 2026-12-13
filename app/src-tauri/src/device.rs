@@ -219,7 +219,9 @@ fn read_full(l: &Light, s: &mut Snapshot) -> glint_core::Result<()> {
 }
 
 fn window_open(app: &AppHandle) -> bool {
+    // the menu bar panel always exists, hidden; it only counts while it is showing
     app.get_webview_window("main").is_some()
+        || app.get_webview_window(crate::popover::LABEL).is_some_and(|w| w.is_visible().unwrap_or(false))
 }
 
 fn backoff(misses: u32) -> Duration {

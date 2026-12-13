@@ -1,0 +1,117 @@
+/* The menu bar panel. The window itself is the glass (Liquid Glass, or the popover material
+   before macOS 26): the page paints nothing behind its content, only wells that sit on it. */
+.pop {
+  /* a well: a lighter platter on the glass, edged in its own colour with a lip of light on top */
+  --well: rgba(255, 255, 255, 0.52);
+  --well-edge: inset 0 1px 0 rgba(255, 255, 255, 0.7), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  --well-press: rgba(255, 255, 255, 0.72);
+  --ink-dark: rgba(0, 0, 0, 0.8);
+  --ink-dark2: rgba(0, 0, 0, 0.56);
+  --r-win: 24px;
+  --pad: 12px;
+  /* concentric corners: the window's radius less the padding */
+  --r-well: calc(var(--r-win) - var(--pad));
+}
+@media (prefers-color-scheme: dark) {
+  .pop {
+    --well: rgba(255, 255, 255, 0.09);
+    --well-edge: inset 0 1px 0 rgba(255, 255, 255, 0.1), inset 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+    --well-press: rgba(255, 255, 255, 0.16);
+  }
+}
+html:has(body.pop), body.pop { background: transparent; height: auto; }
+/* text over glass: a hair heavier and wider than on a flat surface, so it holds over any wallpaper */
+body.pop { font-size: 13px; letter-spacing: 0.005em; }
+.pop #app { display: flex; flex-direction: column; gap: 10px; padding: var(--pad); }
+
+/* header */
+.pop-head { display: flex; align-items: center; gap: 8px; padding: 2px 2px 0 4px; }
+.pop-id { flex: 1; min-width: 0; }
+.pop-title { margin: 0; font-size: 15px; line-height: 1.25; font-weight: 700; letter-spacing: -0.005em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop-sub { margin: 0; font-size: 12px; line-height: 1.3; color: var(--label2); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pop .gear { margin-right: 0; }
+.pop .gear:hover { background: var(--well); }
+
+/* light tiles */
+.pop-lights { display: flex; flex-direction: column; gap: 10px; }
+.pop-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pop-tiles.one { grid-template-columns: 1fr; }
+.lt {
+  --p: 0; --stretch: 1;
+  position: relative; height: 40px; border-radius: var(--r-well); background: var(--well); box-shadow: var(--well-edge);
+  overflow: hidden; touch-action: none; isolation: isolate;
+  transform: scale(var(--stretch), 1);
+  transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.2s var(--out);
+}
+/* the press answers on pointer-down; while dragging the tile is the pointer, so nothing eases */
+.lt.press { background: var(--well-press); }
+.lt.drag { transition: none; }
+.lt-face { position: absolute; inset: 0; padding: 0 36px 0 12px; display: flex; align-items: baseline; gap: 6px; padding-top: 11px; color: var(--label); }
+.lt-glyph { position: absolute; right: 10px; top: 50%; translate: 0 -50%; display: flex; color: var(--label2); }
+.lt-name { flex: none; font-weight: 600; line-height: 1.25; }
+.lt-value { min-width: 0; font-size: 12px; line-height: 1.3; font-weight: 500; color: var(--label2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* the fill is clipped, never scaled, so its corners stay round at every width */
+.lt-fill { position: absolute; inset: 0; clip-path: inset(0 calc((1 - var(--p)) * 100%) 0 0); transition: clip-path 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+.lt.drag .lt-fill { transition: none; }
+/* the back light's seven zones squeeze into the fill rather than being cut off by it */
+.lt.zones .lt-fill { background-size: max(1px, calc(var(--p) * 100%)) 100% !important; background-repeat: no-repeat !important; }
+.lt-fill .lt-face { color: var(--ink-dark); }
+.lt-fill .lt-glyph, .lt-fill .lt-value { color: var(--ink-dark2); }
+.lt.ink-light .lt-fill .lt-face { color: rgba(255, 255, 255, 0.95); }
+.lt.ink-light .lt-fill .lt-glyph, .lt.ink-light .lt-fill .lt-value { color: rgba(255, 255, 255, 0.72); }
+.lt:focus-visible { outline-offset: 2px; }
+
+/* colour temperatures */
+.pop-temps { display: flex; justify-content: space-between; padding: 0 6px; }
+.pop .sw { width: 30px; height: 30px; }
+.pop .sw[aria-pressed="true"] { outline-width: 2px; outline-offset: 2px; }
+
+/* presets: two columns, the one just applied filled in the label colour */
+.pop-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.pp {
+  appearance: none; border: 0; height: 36px; padding: 0 10px; border-radius: 10px; background: var(--well); box-shadow: var(--well-edge);
+  display: flex; align-items: center; gap: 8px; text-align: left; font-weight: 500; min-width: 0;
+  transition: background-color 0.15s var(--out), transform 0.1s ease-out;
+}
+.pp .ic { color: var(--label2); }
+.pp-name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pp:hover { background: var(--well-press); }
+.pp:active { transform: scale(0.97); transition-duration: 0s; }
+.pp.active { background: var(--accent-fill); color: var(--on-accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.pp.active .ic { color: inherit; }
+
+/* time of day */
+.pop-auto { border-radius: var(--r-well); background: var(--well); box-shadow: var(--well-edge); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+.pa-line { display: flex; align-items: center; gap: 10px; }
+.pa-line .label { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pa-title { font-weight: 600; }
+.pa-line small { font-size: 12px; color: var(--label2); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day { --now: 0; position: relative; height: 6px; border-radius: 3px; box-shadow: inset 0 0 0 0.5px rgba(0, 0, 0, 0.12); transition: opacity 0.2s var(--out), filter 0.2s var(--out); }
+/* now: a notch cut through the strip, ringed so it reads on the palest and the warmest colours */
+.day-now { position: absolute; top: -3px; left: calc(var(--now) * 100%); width: 4px; height: 12px; margin-left: -2px; border-radius: 2px; background: var(--label); box-shadow: 0 0 0 1.5px var(--well-press); }
+.pop-auto.off .day { opacity: 0.45; filter: saturate(0.3); }
+
+/* not connected */
+.pop-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 18px 16px; border-radius: var(--r-well); background: var(--well); box-shadow: var(--well-edge); text-align: center; color: var(--label2); }
+.pop-empty p { margin: 0; max-width: 30ch; text-wrap: balance; font-weight: 500; }
+.pop-empty .btn { margin-top: 4px; }
+
+.pop-notice { margin: 0; padding: 0 4px; font-size: 12px; font-weight: 500; color: var(--red); overflow-wrap: anywhere; }
+
+/* footer */
+.pop-foot { display: flex; align-items: center; justify-content: space-between; margin-top: -2px; }
+.pop-open { appearance: none; border: 0; background: none; height: 28px; padding: 0 10px; margin-left: -2px; border-radius: 14px; font-weight: 600; color: var(--label); transition: background-color 0.15s var(--out); }
+.pop-open:hover { background: var(--well); }
+.pop-open:active { background: var(--well-press); }
+
+@media (prefers-reduced-transparency: reduce) {
+  /* the glass goes solid: paint the page's own surface over it, in the window's shape */
+  body.pop { background: var(--bg); border-radius: var(--r-win); }
+  .pop { --well: var(--fill); --well-press: var(--fill2); }
+}
+@media (prefers-contrast: more) {
+  .pop { --well-edge: inset 0 0 0 1px var(--edge); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lt { transform: none; }
+}

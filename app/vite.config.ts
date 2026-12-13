@@ -8,7 +8,7 @@ export default defineConfig({
     minify: "esbuild",
     sourcemap: false,
     cssMinify: true,
-    // Two pages: the main window, and the window that offers a new version.
-    rollupOptions: { input: { main: "index.html", update: "update.html" } },
+    // Three pages: the main window, the menu bar panel, and the window that offers a new version.
+    rollupOptions: { input: { main: "index.html", popover: "popover.html", update: "update.html" } },
   },
 });

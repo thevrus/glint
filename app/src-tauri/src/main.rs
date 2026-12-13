@@ -1,8 +1,10 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adaptive;
+mod camera;
 mod device;
 mod effects;
+mod login;
 mod screen;
 mod store;
 mod tray;
@@ -43,7 +45,7 @@ pub fn show_window(app: &AppHandle) {
     }
 }
 
-fn notice(app: &AppHandle, msg: String) {
+pub fn notice(app: &AppHandle, msg: String) {
     eprintln!("[notice] {msg}");
     let _ = app.emit("notice", msg);
 }
@@ -61,6 +63,7 @@ fn get_state(app: AppHandle) -> Snapshot {
 
 #[tauri::command]
 async fn set_front_power(app: AppHandle, on: bool) -> Res<()> {
+    camera::manual();
     run(&app, move |l| l.set_on(on), move |s| s.front_on = on)
 }
 
@@ -78,6 +81,7 @@ async fn set_temperature(app: AppHandle, kelvin: u16) -> Res<()> {
 
 #[tauri::command]
 async fn set_back_power(app: AppHandle, on: bool) -> Res<()> {
+    camera::manual();
     run(&app, move |l| l.set_back_on(on), move |s| s.back_on = on)
 }
 
@@ -143,6 +147,7 @@ pub fn apply_preset_by_id(app: &AppHandle, id: &str) -> Res<()> {
     let t = ((p.temperature + 50) / 100 * 100).clamp(2700, 6500);
     let (b, fo, bb, bo) = (p.brightness, p.front_on, p.back_brightness, p.back_on);
     adaptive::manual(app);
+    camera::manual();
     run(
         app,
         move |l| {
@@ -283,6 +288,9 @@ fn window_ready(connected: bool) {
 pub fn tray_action(app: &AppHandle, id: &str) {
     let sh = app.state::<Shared>();
     let snap = sh.snap.lock().unwrap().clone();
+    if matches!(id, "front" | "back") {
+        camera::manual();
+    }
     let r = match id {
         "front" => run(app, move |l| l.set_on(!snap.front_on), move |s| s.front_on = !snap.front_on),
         "back" => run(app, move |l| l.set_back_on(!snap.back_on), move |s| s.back_on = !snap.back_on),
@@ -331,7 +339,11 @@ fn main() {
             updater::update_click,
             updater::update_set_auto,
             updater::update_later,
-            updater::update_skip
+            updater::update_skip,
+            camera::get_camera,
+            camera::set_camera,
+            login::get_login,
+            login::set_login
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -361,6 +373,13 @@ fn main() {
             tray::init(&handle)?;
             device::spawn(handle.clone(), rx);
             adaptive::spawn(handle.clone(), arx);
+            camera::spawn(handle.clone());
+            // An XPC round trip; the menu shows it once the answer is in.
+            let h = handle.clone();
+            std::thread::spawn(move || {
+                login::refresh();
+                tray::refresh(&h);
+            });
             updater::spawn(handle.clone());
             show_window(&handle);
             Ok(())

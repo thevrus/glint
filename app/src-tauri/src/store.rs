@@ -31,6 +31,7 @@ pub struct Config {
     pub skip_update_check: bool,
     /// A version the user chose to skip: background checks do not open the update window for it.
     pub skip_version: Option<String>,
+    pub camera: crate::camera::Camera,
 }
 
 pub struct Store {

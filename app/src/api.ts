@@ -61,6 +61,16 @@ export interface AdaptiveView {
   curve: [number, number, number][];
 }
 
+/** Lights on with the camera. */
+export interface CameraSettings {
+  enabled: boolean;
+  /** The back light comes on and goes off with the front one. */
+  back: boolean;
+}
+
+/** Open at Login, as macOS reports it. */
+export type LoginStatus = "on" | "off" | "needsApproval";
+
 export interface UpdateView {
   label: string;
   enabled: boolean;

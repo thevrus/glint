@@ -1,5 +1,5 @@
 import "./style.css";
-import { call, on, setErrorHandler, throttled, type AdaptiveView, type Preset, type State, type UpdateView } from "./api";
+import { call, on, setErrorHandler, throttled, type AdaptiveView, type CameraSettings, type LoginStatus, type Preset, type State, type UpdateView } from "./api";
 import { bigSlider, colorPicker, segmented, thinSlider, toggle, verticalSlider } from "./controls";
 import { createAdaptive } from "./adaptive-ui";
 import { css, kelvinGradient, kelvinRgb, mix, hexToRgb, type RGB } from "./color";
@@ -292,12 +292,37 @@ function renderUpdate(u: UpdateView) {
   updateBtn.disabled = !u.enabled;
   updateAuto.set(u.auto);
 }
+// Lights on with the camera: the back-light row only matters while the option is on.
+let cam: CameraSettings = { enabled: false, back: true };
+const saveCam = (p: Partial<CameraSettings>) => void call("set_camera", { settings: { ...cam, ...p } });
+const camOn = toggle("Turn on with camera", (enabled) => saveCam({ enabled }));
+const camBack = toggle("Back light too", (back) => saveCam({ back }));
+const camBackRow = row("Back light too", camBack.el);
+const syncCamBack = () => { camBackRow.hidden = !cam.enabled || !st?.hasBack; };
+syncCamBack();
+function renderCamera(c: CameraSettings) {
+  cam = c;
+  camOn.set(c.enabled);
+  camBack.set(c.back);
+  syncCamBack();
+}
+// The backend answers every change, failed or not, with a "login" event that redraws the switch.
+const loginSwitch = toggle("Open at login", (on) => void call("set_login", { on }));
+const loginSub = h("small");
+const loginRow = row("Open at login", loginSwitch.el, loginSub);
+function renderLogin(s: LoginStatus) {
+  loginSwitch.set(s === "on");
+  loginSub.textContent = s === "needsApproval" ? "Switched off in System Settings > Login Items. Click to open it." : "";
+  loginSub.hidden = !loginSub.textContent;
+}
 const gearSheet = h("dialog", { class: "sheet settings", tabindex: "-1" }) as HTMLDialogElement;
 // Focus lands on the sheet itself, not its first button: a Mac sheet shows no focus ring until Tab is pressed.
 const openSettings = () => { gearSheet.showModal(); gearSheet.focus(); };
 gearSheet.append(
   h("div", { class: "sheet-head" }, h("h3", { text: "Settings" }), h("button", { type: "button", class: "btn primary", text: "Done", onClick: () => gearSheet.close() })),
   h("div", { class: "sheet-body" },
+    h("h4", { text: "General" }), h("div", { class: "group" }, loginRow),
+    h("h4", { text: "Camera" }), h("div", { class: "group" }, row("Turn on with camera", camOn.el, "On while any app uses a camera, off again 3 seconds after it stops."), camBackRow),
     h("h4", { text: "Time of Day" }), adaptive.settings,
     h("h4", { text: "Presets" }), manageList,
     h("h4", { text: "Updates" }), h("div", { class: "group" }, row(updateName, updateBtn), row("Check automatically", updateAuto.el))),
@@ -400,6 +425,7 @@ let firstPaint = true;
 function render(next: State) {
   const keep = st;
   st = { ...next };
+  syncCamBack();
   // never show a value the controls cannot represent
   const lim = (v: number, a: number, b: number) => Math.min(b, Math.max(a, Number.isFinite(v) ? v : a));
   st.brightness = lim(st.brightness, 30, 400);
@@ -466,6 +492,8 @@ if (boot) {
     on<string>("notice", notify),
     on<string>("back-mode", setMode),
     on<UpdateView>("update", renderUpdate),
+    on<CameraSettings>("camera", renderCamera),
+    on<LoginStatus>("login", renderLogin),
   ]);
   const [s0, p0, a0, sync] = await Promise.all([call<State>("get_state"), call<Preset[]>("list_presets"), call<AdaptiveView>("get_adaptive"), call<string>("get_back_mode")]);
   setMode(sync ?? "off");
@@ -474,8 +502,10 @@ if (boot) {
   // also covers anything emitted between the injected snapshot and the listeners going live
   if (a0) renderAdaptive(a0);
   if (s0) render(s0);
-  const u0 = await call<UpdateView>("get_update");
+  const [u0, c0, l0] = await Promise.all([call<UpdateView>("get_update"), call<CameraSettings>("get_camera"), call<LoginStatus>("get_login")]);
   if (u0) renderUpdate(u0);
+  if (c0) renderCamera(c0);
+  if (l0) renderLogin(l0);
 })();
 
 // ---------------------------------------------------------------- native window behaviour

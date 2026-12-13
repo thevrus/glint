@@ -1,0 +1,48 @@
+/* The update window: the app icon on the left, the offer on the right, actions along the bottom.
+   Laid out like a macOS software-update alert, on the same surface and buttons as the main window. */
+.updater #app {
+  height: 100%;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+  /* clear the overlay title bar and its traffic lights */
+  padding: 34px 20px 18px;
+}
+.updater .body { min-width: 0; display: flex; flex-direction: column; }
+.updater h1 { margin: 2px 0 0; font-size: 15px; font-weight: 700; line-height: 1.3; }
+.updater .sub { margin: 2px 0 0; color: var(--label2); font-variant-numeric: tabular-nums; }
+
+.updater .notes {
+  flex: 1;
+  min-height: 0;
+  margin-top: 14px;
+  padding: 10px 14px;
+  overflow-y: auto;
+  background: var(--group);
+  border-radius: var(--r-sm);
+  box-shadow: var(--rim);
+  -webkit-user-select: text;
+  user-select: text;
+  cursor: auto;
+}
+.updater .notes h2 { margin: 10px 0 4px; font-size: 13px; font-weight: 600; }
+.updater .notes h2:first-child { margin-top: 0; }
+.updater .notes p { margin: 0 0 6px; }
+.updater .notes ul { margin: 0 0 6px; padding-left: 18px; }
+.updater .notes li + li { margin-top: 3px; }
+.updater .notes > :last-child { margin-bottom: 0; }
+
+/* status line and progress share one slot so the buttons never shift */
+.updater .foot { min-height: 18px; margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+.updater .notes[hidden] + .foot { margin-top: auto; }
+.updater .status { margin: 0; color: var(--label2); font-size: 12px; font-variant-numeric: tabular-nums; }
+.updater .status:empty { display: none; }
+.updater .bar { height: 6px; border-radius: 3px; background: var(--fill); overflow: hidden; }
+.updater .bar > span { display: block; height: 100%; width: 0; border-radius: 3px; background: var(--accent); transition: width 0.2s var(--out); }
+@media (prefers-reduced-motion: reduce) { .updater .bar > span { transition: none; } }
+
+.updater .actions { margin-top: 12px; display: flex; align-items: center; gap: 8px; }
+.updater .actions .later { margin-left: auto; }
+/* the way out that is not "Later": plain text, so it does not compete with the two real choices */
+.updater .btn.quiet { background: none; padding: 0 4px; margin-left: -4px; color: var(--label2); }
+.updater .btn.quiet:active { background: none; color: var(--label); }

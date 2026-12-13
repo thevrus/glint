@@ -329,7 +329,9 @@ fn main() {
             screen::get_back_mode,
             updater::get_update,
             updater::update_click,
-            updater::update_set_auto
+            updater::update_set_auto,
+            updater::update_later,
+            updater::update_skip
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;

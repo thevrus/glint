@@ -49,6 +49,17 @@ jobs:
             if [ -n "${!v}" ]; then { echo "$v<<EOF_$v"; echo "${!v}"; echo "EOF_$v"; } >> "$GITHUB_ENV"; fi
           done
 
+      # The tag's message becomes the release notes, which latest.json carries to the update
+      # window. Tag with `git tag -a v0.2.0 -m "..."`; Markdown bullets and headings are fine.
+      - name: Release notes from the tag message
+        id: notes
+        run: |
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          # Annotated tags only (a lightweight tag would hand over the commit message), and
+          # subject plus body, which leaves out any signature block.
+          body=$(git for-each-ref --format='%(if:equals=tag)%(objecttype)%(then)%(contents:subject)%0a%0a%(contents:body)%(end)' "refs/tags/$GITHUB_REF_NAME")
+          { echo "body<<EOF_NOTES"; echo "$body"; echo "EOF_NOTES"; } >> "$GITHUB_OUTPUT"
+
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -58,6 +69,7 @@ jobs:
           projectPath: app
           tagName: ${{ github.ref_name }}
           releaseName: Glint __VERSION__
+          releaseBody: ${{ steps.notes.outputs.body }}
           args: --target universal-apple-darwin
 
       # A name without the version, so the README can link straight to the newest download.

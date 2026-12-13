@@ -49,7 +49,7 @@ brew trust thevrus/glint
 brew install --cask glint
 ```
 
-Needs macOS 14 or later, on Apple silicon or Intel. Glint updates itself: when a new version is out, the menu bar menu shows **Install Glint x.y.z and Restart**. Until the app is registered with Apple, macOS asks for Screen Recording permission again after each update if you use Match Screen.
+Needs macOS 14 or later, on Apple silicon or Intel. Glint updates itself: when a new version is out, a window shows what changed, with **Install and Restart**, **Later** and **Skip This Version**. The menu bar menu offers the same install. Until the app is registered with Apple, macOS asks for Screen Recording permission again after each update if you use Match Screen.
 
 Then connect the light by USB, or pair it in System Settings > Bluetooth, quit G HUB if it is running, and open the app.
 

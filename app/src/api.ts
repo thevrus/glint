@@ -65,7 +65,14 @@ export interface UpdateView {
   label: string;
   enabled: boolean;
   auto: boolean;
+  /** The running version. */
   version: string;
+  phase: "idle" | "checking" | "upToDate" | "available" | "installing" | "failed";
+  /** The version on offer, while one is available or installing. */
+  next: string | null;
+  notes: string;
+  downloaded: number;
+  total: number | null;
 }
 
 let onError: (m: string) => void = () => {};

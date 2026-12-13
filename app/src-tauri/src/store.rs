@@ -29,6 +29,8 @@ pub struct Config {
     pub adaptive: Adaptive,
     /// Inverted so that a config written before updates existed still checks.
     pub skip_update_check: bool,
+    /// A version the user chose to skip: background checks do not open the update window for it.
+    pub skip_version: Option<String>,
 }
 
 pub struct Store {

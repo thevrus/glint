@@ -1,11 +1,25 @@
 ---
-import { Image } from 'astro:assets';
+import { Image, getImage } from 'astro:assets';
 import off from '../assets/hero/lamp-off.png';
 import on from '../assets/hero/lamp-on.png';
 import depth from '../assets/hero/lamp-depth.png';
+// Phones get their own frame, cut from the same render (crop.cjs in render/): the
+// near half of the bar, the logo and the pole, so the lamp is about twice the size.
+import phoneOff from '../assets/hero/phone/lamp-off.png';
+import phoneOn from '../assets/hero/phone/lamp-on.png';
+import phoneDepth from '../assets/hero/phone/lamp-depth.png';
 
 const widths = [960, 1600, 2400, 3200, 3840, 5120];
-const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 1600px)
+// The lamp is min(112vw, 1600px, 128svh) wide from the sm breakpoint up.
+const sizes = '(min-width: 1430px) 1600px, 112vw';
+
+/** Matches the sm breakpoint in index.astro, where the page swaps to the phone frame. */
+const PHONE = '(max-width: 639px)';
+const phoneWidths = [640, 960, 1280, 1920, 2560];
+const srcset = async (src: ImageMetadata) =>
+  (await Promise.all(phoneWidths.filter((w) => w <= src.width).map(async (w) =>
+    `${(await getImage({ src, width: w, format: 'avif', quality: 90 })).src} ${w}w`))).join(', ');
+const phone = { off: await srcset(phoneOff), on: await srcset(phoneOn) };
 
 // Camera distance of every pixel (near = white), from render/lamp.py --depth.
 // Small and blurred on purpose: it only steers the tilt, it is never shown.
@@ -17,13 +31,23 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
   role="img"
   aria-label="Logitech Litra Beam LX light bar, lit"
   data-depth={depth.src}
+  data-depth-phone={phoneDepth.src}
+  data-phone={PHONE}
 >
   <div class="lamp-stage relative">
-    <Image src={off} alt="" widths={widths} sizes={sizes} format="avif" quality={94}
-      loading="eager" fetchpriority="high" class="lamp-img lamp-off block h-auto w-full" />
-    <Image src={on} alt="" widths={widths} sizes={sizes} format="avif" quality={94}
-      loading="eager" fetchpriority="high"
-      class="lamp-img lamp-on absolute inset-0 block h-auto w-full" />
+    <picture>
+      <source media={PHONE} srcset={phone.off} sizes="max(100vw, 52svh)" type="image/avif"
+        width={phoneOff.width} height={phoneOff.height} />
+      <Image src={off} alt="" widths={widths} sizes={sizes} format="avif" quality={94}
+        loading="eager" fetchpriority="high" class="lamp-img lamp-off block h-auto w-full" />
+    </picture>
+    <picture>
+      <source media={PHONE} srcset={phone.on} sizes="max(100vw, 52svh)" type="image/avif"
+        width={phoneOn.width} height={phoneOn.height} />
+      <Image src={on} alt="" widths={widths} sizes={sizes} format="avif" quality={94}
+        loading="eager" fetchpriority="high"
+        class="lamp-img lamp-on absolute inset-0 block h-auto w-full" />
+    </picture>
     <canvas class="lamp-img lamp-gl absolute inset-0 h-full w-full" aria-hidden="true"></canvas>
   </div>
 </div>
@@ -44,6 +68,29 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
         transparent, rgb(0 0 0 / 0.05) 4%, rgb(0 0 0 / 0.2) 9%, rgb(0 0 0 / 0.45) 14%,
         rgb(0 0 0 / 0.72) 19%, rgb(0 0 0 / 0.9) 24%, #000 30%);
     mask-composite: intersect;
+  }
+  /* The phone frame: the bar runs cleanly off the right edge. Above it, the light
+     on the wall falls away into the page as in one room: the fade runs parallel
+     to the bar (339deg, square to its 21 degree rise), so it ends evenly along
+     the bar's top edge (about 55% along the gradient at both ends) and never
+     dims the bar itself. A short eased fade softens the left edge, outside the
+     bar's near end (17% in), and a short one closes the top edge, above the
+     bar's far end (22% down). */
+  @media (max-width: 639px) {
+    .lamp-img {
+      mask-image:
+        linear-gradient(to right,
+          transparent, rgb(0 0 0 / 0.03) 2%, rgb(0 0 0 / 0.1) 4%, rgb(0 0 0 / 0.22) 6%,
+          rgb(0 0 0 / 0.38) 8%, rgb(0 0 0 / 0.56) 10%, rgb(0 0 0 / 0.73) 12%,
+          rgb(0 0 0 / 0.87) 14%, rgb(0 0 0 / 0.96) 15.5%, #000 16.5%),
+        linear-gradient(339deg,
+          #000 56%, rgb(0 0 0 / 0.95) 60%, rgb(0 0 0 / 0.86) 64.5%, rgb(0 0 0 / 0.72) 69%,
+          rgb(0 0 0 / 0.55) 73.5%, rgb(0 0 0 / 0.38) 78%, rgb(0 0 0 / 0.23) 82.5%,
+          rgb(0 0 0 / 0.12) 87%, rgb(0 0 0 / 0.05) 91%, transparent 96%),
+        linear-gradient(to bottom,
+          transparent, rgb(0 0 0 / 0.15) 2%, rgb(0 0 0 / 0.4) 4.5%, rgb(0 0 0 / 0.7) 7%,
+          rgb(0 0 0 / 0.9) 9.5%, #000 12%);
+    }
   }
   .lamp { perspective: 1400px; }
   .lamp-stage { transform-origin: 50% 40%; }
@@ -98,21 +145,31 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
   });
 
   // ------------------------------------------------------------------ tilt
-  // Two layers of motion toward the pointer, both from the one sharp render:
-  // a small 3D turn of the whole frame, and a depth-map parallax inside it, so
-  // the near end of the lamp slides against the far end like a real object.
-  const canTilt = matchMedia('(any-hover: hover) and (any-pointer: fine)').matches &&
-    !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (canTilt) onImg.addEventListener('animationend', startTilt, { once: true });
+  // Two layers of motion, both from the one sharp render: a small 3D turn of the
+  // whole frame, and a depth-map parallax inside it, so the near end of the lamp
+  // slides against the far end like a real object. A mouse steers it on desktop;
+  // on a phone, tilting the phone does.
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const mouse = matchMedia('(any-hover: hover) and (any-pointer: fine)').matches;
+  const gyro = !mouse && 'DeviceOrientationEvent' in window;
+  if (!still && (mouse || gyro)) onImg.addEventListener('animationend', startTilt, { once: true });
 
   async function startTilt() {
     const MAX_YAW = 1.2, MAX_PITCH = 0.8; // degrees of whole-frame turn
     const PARALLAX = [0.016, 0.01];   // depth shift, in fractions of the frame
     const PIVOT = 0.72;               // depth that stays put (mid-lamp)
+    const phone = matchMedia(lamp.dataset.phone!);
 
-    const draw = await initDepth().catch(() => null);
-    const target = { x: 0, y: 0 };
-    const cur = { x: 0, y: 0 };
+    let draw = await initDepth().catch(() => null);
+    // The GL frame is the one decoded at start. If the page swaps frames (a
+    // phone turned to landscape), hand back to the plain images.
+    const handBack = () => { draw = null; root.classList.remove('gl'); };
+    phone.addEventListener('change', handBack, { once: true });
+    // A phone may drop the GL context with the tab in the background: back to the images too.
+    canvas.addEventListener('webglcontextlost', handBack, { once: true });
+    // h: the back light's hue (0..1), a: how far it is from the rendered rainbow.
+    const target = { x: 0, y: 0, h: 0, a: 0 };
+    const cur = { x: 0, y: 0, h: 0, a: 0 };
     let running = false;
     let last = 0;
 
@@ -122,11 +179,15 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
       last = now;
       cur.x += (target.x - cur.x) * k;
       cur.y += (target.y - cur.y) * k;
+      // The hue turns the short way round the wheel.
+      cur.h = (cur.h + ((target.h - cur.h + 1.5) % 1 - 0.5) * k + 1) % 1;
+      cur.a += (target.a - cur.a) * k;
       stage.style.transform =
         `rotateY(${(cur.x * MAX_YAW).toFixed(3)}deg) rotateX(${(-cur.y * MAX_PITCH).toFixed(3)}deg)`;
-      draw?.(cur.x * PARALLAX[0], cur.y * PARALLAX[1]);
-      // Sleep once settled; the next pointer move wakes the loop.
-      if (Math.abs(target.x - cur.x) + Math.abs(target.y - cur.y) > 0.0005) {
+      draw?.(cur.x * PARALLAX[0], cur.y * PARALLAX[1], cur.h, cur.a);
+      // Sleep once settled; the next move wakes the loop.
+      const dh = Math.abs((target.h - cur.h + 1.5) % 1 - 0.5);
+      if (Math.abs(target.x - cur.x) + Math.abs(target.y - cur.y) + dh + Math.abs(target.a - cur.a) > 0.0005) {
         requestAnimationFrame(tick);
       } else {
         running = false;
@@ -138,22 +199,48 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
       last = performance.now();
       requestAnimationFrame(tick);
     };
-    addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') return;
-      target.x = (e.clientX / innerWidth) * 2 - 1;
-      target.y = (e.clientY / innerHeight) * 2 - 1;
+
+    // A tap or click anywhere but a link sets the back light to the next colour,
+    // the way the app's back light does, and back to the rainbow after the last.
+    const COLOURS = [null, 0.0, 0.075, 0.13, 0.34, 0.5, 0.6, 0.83]; // null: as rendered
+    let colour = 0;
+    onTap(() => {
+      if (!draw) return;
+      colour = (colour + 1) % COLOURS.length;
+      const h = COLOURS[colour];
+      if (h === null) {
+        target.a = 0;
+      } else {
+        if (cur.a < 0.02) cur.h = h; // out of the rainbow: start at the new hue
+        target.h = h;
+        target.a = 1;
+      }
       wake();
-    }, { passive: true });
-    root.addEventListener('pointerleave', () => { target.x = 0; target.y = 0; wake(); });
+    });
+
+    if (mouse) {
+      addEventListener('pointermove', (e) => {
+        if (e.pointerType === 'touch') return;
+        target.x = (e.clientX / innerWidth) * 2 - 1;
+        target.y = (e.clientY / innerHeight) * 2 - 1;
+        wake();
+      }, { passive: true });
+      root.addEventListener('pointerleave', () => { target.x = 0; target.y = 0; wake(); });
+    } else {
+      listenTilt((x, y) => { target.x = x; target.y = y; wake(); });
+    }
 
     // Draws the lit frame with each pixel shifted by (depth - PIVOT) * offset.
     // At offset 0 it is the frame itself, so the hand-over is invisible.
     async function initDepth() {
       const depthImg = new Image();
-      depthImg.src = lamp.dataset.depth!;
+      depthImg.src = phone.matches ? lamp.dataset.depthPhone! : lamp.dataset.depth!;
       await depthImg.decode();
       const gl = canvas.getContext('webgl', { alpha: false, antialias: false })!;
-      const w = Math.min(onImg.naturalWidth, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+      // As many pixels as the frame covers on screen. naturalWidth is in CSS
+      // pixels for a w-described srcset, so it would draw a phone at 1x.
+      const w = Math.min(Math.round(canvas.clientWidth * devicePixelRatio) || onImg.naturalWidth,
+        gl.getParameter(gl.MAX_TEXTURE_SIZE));
       canvas.width = w;
       canvas.height = Math.round(w * onImg.naturalHeight / onImg.naturalWidth);
 
@@ -169,12 +256,29 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
         void main() { uv = vec2(p.x, -p.y) * 0.5 + 0.5; gl_Position = vec4(p, 0.0, 1.0); }`));
       gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, `
         precision highp float;
-        uniform sampler2D img, dep; uniform vec2 off; uniform float pivot; varying vec2 uv;
+        uniform sampler2D img, dep; uniform vec2 off; uniform float pivot, hue, amt; varying vec2 uv;
+        vec3 hsv(vec3 c) {
+          vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+          vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+          vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+          float d = q.x - min(q.w, q.y);
+          return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + 1e-10)), d / (q.x + 1e-10), q.x);
+        }
+        vec3 rgb(vec3 c) {
+          vec3 p = abs(fract(c.xxx + vec3(1.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+          return c.z * mix(vec3(1.0), clamp(p - 1.0, 0.0, 1.0), c.y);
+        }
         void main() {
           // Two steps: sample depth where the pixel will come from, not where it lands.
           vec2 s = uv - off * (texture2D(dep, uv).r - pivot);
           s = uv - off * (texture2D(dep, s).r - pivot);
-          gl_FragColor = texture2D(img, s);
+          vec3 c = texture2D(img, s).rgb;
+          // The back light in another colour: every coloured pixel (the strip and
+          // the light it throws on the wall) takes the new hue at its own
+          // saturation and brightness. The white diffuser and the graphite body
+          // carry almost no colour, so they stay as rendered.
+          vec3 h = hsv(c);
+          gl_FragColor = vec4(mix(c, rgb(vec3(hue, h.y, h.z)), amt * smoothstep(0.1, 0.35, h.y)), 1.0);
         }`));
       gl.linkProgram(prog);
       if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error('lamp: shader');
@@ -200,15 +304,73 @@ const sizes = '(min-width: 1430px) 1600px, 112vw'; // the lamp is min(112vw, 160
       tex(1, depthImg, 'dep');
       gl.uniform1f(gl.getUniformLocation(prog, 'pivot'), PIVOT);
       const offLoc = gl.getUniformLocation(prog, 'off');
+      const hueLoc = gl.getUniformLocation(prog, 'hue');
+      const amtLoc = gl.getUniformLocation(prog, 'amt');
 
       gl.viewport(0, 0, canvas.width, canvas.height);
-      const draw = (x: number, y: number) => {
+      const draw = (x: number, y: number, hue = 0, amt = 0) => {
         gl.uniform2f(offLoc, x, y);
+        gl.uniform1f(hueLoc, hue);
+        gl.uniform1f(amtLoc, amt);
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       };
       draw(0, 0);
       root.classList.add('gl');
       return draw;
     }
+  }
+
+  // Phone tilt, -1..1 on each axis, measured from how the phone is being held:
+  // the rest pose follows slowly, so any grip reads as centred and only the
+  // change moves the lamp. 12 degrees of tilt reaches the edge.
+  function listenTilt(move: (x: number, y: number) => void) {
+    const REACH = 12, SETTLE = 2500; // degrees; ms for the rest pose to catch up
+    let rest: { b: number; g: number } | null = null;
+    let last = 0;
+    const clamp = (v: number) => Math.max(-1, Math.min(1, v));
+    const onTilt = (e: DeviceOrientationEvent) => {
+      if (e.beta == null || e.gamma == null) return;
+      // Turned sideways, the phone's axes swap against the screen's.
+      // screen.orientation arrived in iOS 16.4; window.orientation before it.
+      const a = screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0;
+      const [b, g] = a === 90 ? [-e.gamma, e.beta] : a === 270 || a === -90 ? [e.gamma, -e.beta] : [e.beta, e.gamma];
+      const now = e.timeStamp;
+      if (!rest) rest = { b, g };
+      const k = 1 - Math.exp(-(now - last) / SETTLE);
+      last = now;
+      rest.b += (b - rest.b) * k;
+      rest.g += (g - rest.g) * k;
+      move(clamp((g - rest.g) / REACH), clamp((b - rest.b) / REACH));
+    };
+    const start = () => addEventListener('deviceorientation', onTilt);
+    // iOS asks first, and only from a touch (touchend is one WebKit accepts).
+    // The first tap anywhere but a link asks; until then the lamp sits still.
+    const ask = (DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> }).requestPermission;
+    if (typeof ask !== 'function') return start();
+    const onTouch = (e: TouchEvent) => {
+      if (onLink(e)) return;
+      // Asked from a touch WebKit does not count (the end of a drag), it throws;
+      // keep listening until a real answer comes back.
+      ask.call(DeviceOrientationEvent).then((r) => {
+        removeEventListener('touchend', onTouch);
+        if (r === 'granted') start();
+      }, () => {});
+    };
+    addEventListener('touchend', onTouch);
+  }
+
+  const onLink = (e: Event) => !!(e.target as Element).closest?.('a, button');
+
+  // A tap or click that is not a drag and not on a link. Pointer events, because
+  // iOS sends no click to the page for a tap on plain content.
+  function onTap(fn: () => void) {
+    let down: { x: number; y: number } | null = null;
+    addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; }, { passive: true });
+    addEventListener('pointerup', (e) => {
+      const d = down;
+      down = null;
+      if (!d || onLink(e) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) return;
+      fn();
+    }, { passive: true });
   }
 </script>

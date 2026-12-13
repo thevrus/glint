@@ -28,8 +28,10 @@ import Lamp from '../components/Lamp.astro';
       <p style="--d: 690ms" class="rise mt-4 text-[0.8125rem] text-balance text-dim">Free. macOS 14 or later, Apple silicon and Intel.</p>
     </div>
 
-    <div class="absolute inset-x-0 bottom-0 flex justify-center">
-      <div class="relative top-[2%] w-[min(150vw,1600px,128svh)] sm:w-[min(112vw,1600px,128svh)]">
+    <!-- On a phone the frame grows with the screen's height and holds its left
+         edge, so the near end of the bar stays in view and the rest runs off. -->
+    <div class="absolute inset-x-0 bottom-0 flex justify-start sm:justify-center">
+      <div class="relative w-[max(100vw,52svh)] shrink-0 sm:top-[2%] sm:w-[min(112vw,1600px,128svh)]">
         <div class="lamp-rise relative"><Lamp /></div>
       </div>
     </div>

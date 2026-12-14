@@ -5,8 +5,15 @@
 <h1 align="center">Glint</h1>
 
 <p align="center">
-  A small Mac app for Logitech Litra lights.<br>
+  A small Mac app for Logitech Litra Beam LX, Litra Beam and Litra Glow.<br>
   USB or Bluetooth, straight from the menu bar. No G HUB.
+</p>
+
+<p align="center">
+  <a href="https://github.com/thevrus/glint/releases/latest/download/Glint.dmg"><b>Download for Mac</b></a> ·
+  <a href="https://thevrus.github.io/glint/">Website</a> ·
+  <a href="#install">Homebrew</a> ·
+  <a href="#command-line">CLI</a>
 </p>
 
 <p align="center">
@@ -30,6 +37,10 @@ I wanted to turn the light on before a call, pick a colour for the back, and hav
 - **Effects.** Rainbow, Aurora, Ocean, Ember and Breathe animate the back light.
 - **Adaptive.** Cool and bright by day, warm and dim at night, switching at the two times you pick.
 - **Presets.** Six built in, plus your own.
+- **Turn on with the camera.** Switch it on in Settings and the light comes on when Zoom, Google Meet, Teams, FaceTime or any other app opens a camera, then goes back to how it was when the call ends. No camera permission needed: Glint never sees a frame.
+- **Video Call look.** On a call, the light eases into your Video Call preset over a second, so the camera's exposure follows instead of jumping.
+- **On-air wall.** Optionally, the back light turns red while a camera is on, so anyone walking in can see you're on a call.
+- **Off when the display sleeps.** An option in Settings: the lights switch off when the display sleeps and come back on when it wakes, unless you changed them meanwhile.
 - **Menu bar.** Click the icon for a panel: tap a light to toggle it, drag across it to dim, pick a colour temperature or preset, and turn Adaptive on or off. Right-click for the full menu.
 - **CLI.** One `glint` binary for scripts and shortcuts.
 
@@ -98,6 +109,8 @@ macOS only for now. The code is Tauri and hidapi, so Windows and Linux may build
 
 **Brightness or colour jumps back.** Adaptive is on. Turn it off in the Auto tab or from the menu bar.
 
+**The light changes when a call starts.** That is Turn on with camera with the Video Call look. Change the look by updating the Video Call preset, or switch it off in Settings > Camera.
+
 <details>
 <summary><b>Development</b></summary>
 
@@ -109,12 +122,12 @@ npm install
 npm run tauri dev
 ```
 
-To release, set `version` in `app/src-tauri/Cargo.toml`, commit, then push a matching tag (`git tag v0.2.0 && git push origin main v0.2.0`). The release workflow builds the universal DMG, publishes the signed update, and bumps `Casks/glint.rb`.
+To release, set `version` in `app/src-tauri/Cargo.toml` and `app/package.json`, commit, then push a matching annotated tag (`git tag -a v0.2.0 -m "..." && git push origin main v0.2.0`). The tag message becomes the release notes shown in the update window. The release workflow builds the universal DMG, publishes the signed update, and bumps `Casks/glint.rb`.
 
 | Path | What |
 | --- | --- |
 | `core/` | `glint-core`: the protocol library and the `glint` CLI. Its only dependency is `hidapi`. |
-| `app/src-tauri/` | Tauri backend: device thread, presets, adaptive mode, Match Screen, menu bar. |
+| `app/src-tauri/` | Tauri backend: device thread, presets, adaptive mode, Match Screen, camera and display-sleep handling, menu bar. |
 | `app/src/` | Frontend in plain TypeScript, no framework. |
 | `litra.swift` | The original single-file IOKit prototype, kept for reference. |
 

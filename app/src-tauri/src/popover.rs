@@ -107,7 +107,34 @@ fn icon_points(w: &WebviewWindow, icon: Rect) -> (f64, f64) {
 }
 
 /// A left click on the menu bar icon: open the panel under it, or close it if it is open.
+/// The panel is off: left click shows the plain menu instead.
+pub fn plain(app: &AppHandle) -> bool {
+    app.state::<crate::device::Shared>().store.lock().unwrap().cfg.plain_menu
+}
+
+#[tauri::command]
+pub fn get_menu_panel(app: AppHandle) -> bool {
+    !plain(&app)
+}
+
+#[tauri::command]
+pub fn set_menu_panel(app: AppHandle, on: bool) {
+    let sh = app.state::<crate::device::Shared>();
+    sh.store.lock().unwrap().cfg.plain_menu = !on;
+    let _ = sh.save_tx.send(());
+    if let Some(t) = app.tray_by_id(crate::tray::ID) {
+        let _ = t.set_show_menu_on_left_click(!on);
+    }
+    if !on {
+        hide(&app);
+    }
+    let _ = tauri::Emitter::emit(&app, "menu-panel", on);
+}
+
 pub fn toggle(app: &AppHandle, icon: Rect) {
+    if plain(app) {
+        return;
+    }
     let w = match app.get_webview_window(LABEL) {
         Some(w) => w,
         None => match build(app) {

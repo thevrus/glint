@@ -36,6 +36,9 @@ pub struct Config {
     pub skip_version: Option<String>,
     pub camera: crate::camera::Camera,
     pub away: crate::away::Away,
+    pub hotkeys: crate::hotkeys::Hotkeys,
+    /// Left click on the menu bar icon opens the plain menu instead of the panel.
+    pub plain_menu: bool,
 }
 
 impl Preset {

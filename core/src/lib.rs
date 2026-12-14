@@ -1,5 +1,6 @@
 //! Logitech Litra control over HID++ 2.0 (USB and BLE HID).
 pub use hidapi::HidApi;
+pub mod value;
 use hidapi::HidDevice;
 use std::time::{Duration, Instant};
 
@@ -46,6 +47,16 @@ impl From<hidapi::HidError> for Error {
     fn from(e: hidapi::HidError) -> Self { Error::Hid(e) }
 }
 pub type Result<T> = std::result::Result<T, Error>;
+
+/// The HID context every caller should use. On macOS hidapi opens devices exclusively unless told
+/// otherwise, so while the app held a light the `glint` command could not open it. Shared opens
+/// let both talk to it; each `call` only accepts the reply to its own feature and function.
+pub fn hid() -> Result<HidApi> {
+    let api = HidApi::new()?;
+    #[cfg(target_os = "macos")]
+    api.set_open_exclusive(false);
+    Ok(api)
+}
 
 #[derive(Debug, Clone)]
 pub struct Info {
@@ -162,9 +173,12 @@ impl Light {
         let mut p = [0u8; 20];
         p[0] = 0x11; p[1] = 0xff; p[2] = idx; p[3] = fn_sw;
         p[4..4 + args.len()].copy_from_slice(args);
+        let mut buf = [0u8; 32];
+        // Opens are shared (see `hid`), so replies to the other process's requests queue up here
+        // too. Drop them first, or the next call of the same function would take a stale answer.
+        while self.dev.read_timeout(&mut buf, 0)? > 0 {}
         self.dev.write(&p)?;
         let end = Instant::now() + Duration::from_millis(1500);
-        let mut buf = [0u8; 32];
         while Instant::now() < end {
             let n = self.dev.read_timeout(&mut buf, 200)?;
             if n < 5 || buf[0] != 0x11 { continue; }

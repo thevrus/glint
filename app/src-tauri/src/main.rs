@@ -5,6 +5,8 @@ mod away;
 mod camera;
 mod device;
 mod effects;
+mod hotkeys;
+mod link;
 mod login;
 mod popover;
 mod screen;
@@ -65,34 +67,56 @@ fn get_state(app: AppHandle) -> Snapshot {
     app.state::<Shared>().snap.lock().unwrap().clone()
 }
 
+// One function per control, shared by the window, glint:// links and keyboard shortcuts.
+
+pub fn front_power(app: &AppHandle, on: bool) -> Res<()> {
+    camera::manual();
+    run(app, move |l| l.set_on(on), move |s| s.front_on = on)
+}
+
+pub fn front_brightness(app: &AppHandle, lm: u16) -> Res<()> {
+    by_hand(app);
+    run(app, move |l| l.set_brightness(lm), move |s| s.brightness = lm)
+}
+
+pub fn temperature(app: &AppHandle, kelvin: u16) -> Res<()> {
+    by_hand(app);
+    run(app, move |l| l.set_temperature(kelvin), move |s| s.temperature = kelvin)
+}
+
+pub fn back_power(app: &AppHandle, on: bool) -> Res<()> {
+    camera::manual();
+    run(app, move |l| l.set_back_on(on), move |s| s.back_on = on)
+}
+
+pub fn back_brightness(app: &AppHandle, pct: u8) -> Res<()> {
+    by_hand(app);
+    run(app, move |l| l.set_back_brightness(pct), move |s| s.back_brightness = pct)
+}
+
 #[tauri::command]
 async fn set_front_power(app: AppHandle, on: bool) -> Res<()> {
-    camera::manual();
-    run(&app, move |l| l.set_on(on), move |s| s.front_on = on)
+    front_power(&app, on)
 }
 
 #[tauri::command]
 async fn set_front_brightness(app: AppHandle, lm: u16) -> Res<()> {
-    by_hand(&app);
-    run(&app, move |l| l.set_brightness(lm), move |s| s.brightness = lm)
+    front_brightness(&app, lm)
 }
 
 #[tauri::command]
 async fn set_temperature(app: AppHandle, kelvin: u16) -> Res<()> {
-    by_hand(&app);
-    run(&app, move |l| l.set_temperature(kelvin), move |s| s.temperature = kelvin)
+    temperature(&app, kelvin)
 }
 
 #[tauri::command]
 async fn set_back_power(app: AppHandle, on: bool) -> Res<()> {
-    camera::manual();
-    run(&app, move |l| l.set_back_on(on), move |s| s.back_on = on)
+    back_power(&app, on)
 }
 
 #[tauri::command]
 async fn set_back_brightness(app: AppHandle, pct: u8) -> Res<()> {
-    by_hand(&app);
-    run(&app, move |l| l.set_back_brightness(pct), move |s| s.back_brightness = pct)
+    back_brightness(&app, pct)
 }
 
 fn not_syncing() -> Res<()> {
@@ -197,8 +221,11 @@ fn store_preset(app: &AppHandle, mut p: Preset) {
     presets_changed(app);
 }
 
+/// By id, or for a glint:// link by name ("Video Call").
 fn find_preset(app: &AppHandle, id: &str) -> Res<Preset> {
-    tray::all_presets(app).into_iter().find(|p| p.id == id).ok_or_else(|| "Preset not found.".into())
+    let all = tray::all_presets(app);
+    let i = all.iter().position(|p| p.id == id).or_else(|| all.iter().position(|p| p.name.eq_ignore_ascii_case(id)));
+    i.map(|i| all[i].clone()).ok_or_else(|| "Preset not found.".into())
 }
 
 #[tauri::command]
@@ -287,12 +314,9 @@ fn window_ready(connected: bool) {
 pub fn tray_action(app: &AppHandle, id: &str) {
     let sh = app.state::<Shared>();
     let snap = sh.snap.lock().unwrap().clone();
-    if matches!(id, "front" | "back") {
-        camera::manual();
-    }
     let r = match id {
-        "front" => run(app, move |l| l.set_on(!snap.front_on), move |s| s.front_on = !snap.front_on),
-        "back" => run(app, move |l| l.set_back_on(!snap.back_on), move |s| s.back_on = !snap.back_on),
+        "front" => front_power(app, !snap.front_on),
+        "back" => back_power(app, !snap.back_on),
         "adaptive" => {
             let mut a = sh.store.lock().unwrap().cfg.adaptive.clone();
             a.enabled = !a.enabled;
@@ -313,6 +337,7 @@ fn main() {
     START.get_or_init(Instant::now);
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(hotkeys::plugin())
         .invoke_handler(tauri::generate_handler![
             get_state,
             set_front_power,
@@ -346,10 +371,15 @@ fn main() {
             camera::set_camera,
             login::get_login,
             login::set_login,
+            hotkeys::get_hotkeys,
+            hotkeys::set_hotkey,
+            hotkeys::pause_hotkeys,
             popover::popover_fit,
             popover::popover_close,
             popover::popover_open_window,
-            popover::popover_menu
+            popover::popover_menu,
+            popover::get_menu_panel,
+            popover::set_menu_panel
         ])
         .setup(|app| {
             let dir = app.path().app_config_dir()?;
@@ -382,6 +412,7 @@ fn main() {
             adaptive::spawn(handle.clone(), arx);
             camera::spawn(handle.clone());
             away::spawn(handle.clone());
+            hotkeys::resume(&handle);
             // An XPC round trip; the menu shows it once the answer is in.
             let h = handle.clone();
             std::thread::spawn(move || {
@@ -400,6 +431,11 @@ fn main() {
         RunEvent::ExitRequested { api, code, .. } if code.is_none() => api.prevent_exit(),
         #[cfg(target_os = "macos")]
         RunEvent::Reopen { .. } => show_window(app),
+        // The window can go while a shortcut is being recorded; never leave the shortcuts paused.
+        RunEvent::WindowEvent { label, event: tauri::WindowEvent::Destroyed, .. } if label == "main" => hotkeys::resume(app),
+        // glint:// links (link.rs); the scheme is declared in Info.plist
+        #[cfg(target_os = "macos")]
+        RunEvent::Opened { urls } => link::opened(app, urls.iter().map(|u| u.to_string()).collect()),
         // Flush a zone colour still waiting on the debounced saver.
         RunEvent::Exit => {
             screen::stop(app, true);

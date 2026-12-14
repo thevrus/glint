@@ -1,7 +1,8 @@
 import "./style.css";
-import { call, on, setErrorHandler, throttled, type AdaptiveView, type AwaySettings, type CameraSettings, type LoginStatus, type Preset, type State, type UpdateView } from "./api";
+import { call, on, setErrorHandler, throttled, type AdaptiveView, type AwaySettings, type CameraSettings, type Hotkeys, type LoginStatus, type Preset, type State, type UpdateView } from "./api";
 import { bigSlider, colorPicker, segmented, thinSlider, toggle, verticalSlider } from "./controls";
 import { createAdaptive } from "./adaptive-ui";
+import { createHotkeys } from "./hotkeys-ui";
 import { css, kelvinGradient, kelvinRgb, mix, hexToRgb, type RGB } from "./color";
 import { h, icon } from "./dom";
 import { createHero } from "./hero";
@@ -323,6 +324,8 @@ function renderCamera(c: CameraSettings) {
 const awaySwitch = toggle("Off when the display sleeps", (enabled) => void call("set_away", { settings: { enabled } }));
 const awayRow = row("Off when the display sleeps", awaySwitch.el, "Back on when it wakes, unless you changed the lights meanwhile.");
 const renderAway = (a: AwaySettings) => awaySwitch.set(a.enabled);
+const panelSwitch = toggle("Controls in the menu bar", (on) => void call("set_menu_panel", { on }));
+const panelRow = row("Controls in the menu bar", panelSwitch.el, "Clicking the menu bar icon opens lights, presets and Adaptive. Off shows the plain menu.");
 // The backend answers every change, failed or not, with a "login" event that redraws the switch.
 const loginSwitch = toggle("Open at login", (on) => void call("set_login", { on }));
 const loginSub = h("small");
@@ -332,14 +335,19 @@ function renderLogin(s: LoginStatus) {
   loginSub.textContent = s === "needsApproval" ? "Switched off in System Settings > Login Items. Click to open it." : "";
   loginSub.hidden = !loginSub.textContent;
 }
+const hotkeys = createHotkeys();
 const gearSheet = h("dialog", { class: "sheet settings", tabindex: "-1" }) as HTMLDialogElement;
+// Escape while typing a shortcut cancels the recording, not the sheet.
+gearSheet.addEventListener("cancel", (e) => { if (hotkeys.recording()) e.preventDefault(); });
+gearSheet.addEventListener("close", hotkeys.stop);
 // Focus lands on the sheet itself, not its first button: a Mac sheet shows no focus ring until Tab is pressed.
 const openSettings = () => { gearSheet.showModal(); gearSheet.focus(); };
 gearSheet.append(
   h("div", { class: "sheet-head" }, h("h3", { text: "Settings" }), h("button", { type: "button", class: "btn primary", text: "Done", onClick: () => gearSheet.close() })),
   h("div", { class: "sheet-body" },
-    h("h4", { text: "General" }), h("div", { class: "group" }, loginRow, awayRow),
+    h("h4", { text: "General" }), h("div", { class: "group" }, loginRow, awayRow, panelRow),
     h("h4", { text: "Camera" }), h("div", { class: "group" }, row("Turn on with camera", camOn.el, "On while any app uses a camera, back as it was 3 seconds after it stops."), camSceneRow, camBackRow, camAirRow),
+    h("h4", { text: "Keyboard" }), hotkeys.settings,
     h("h4", { text: "Time of Day" }), adaptive.settings,
     h("h4", { text: "Presets" }), manageList,
     h("h4", { text: "Updates" }), h("div", { class: "group" }, row(updateName, updateBtn), row("Check automatically", updateAuto.el))),
@@ -512,6 +520,7 @@ if (boot) {
     on<UpdateView>("update", renderUpdate),
     on<CameraSettings>("camera", renderCamera),
     on<AwaySettings>("away", renderAway),
+    on<boolean>("menu-panel", panelSwitch.set),
     on<LoginStatus>("login", renderLogin),
   ]);
   const [s0, p0, a0, sync] = await Promise.all([call<State>("get_state"), call<Preset[]>("list_presets"), call<AdaptiveView>("get_adaptive"), call<string>("get_back_mode")]);
@@ -521,11 +530,13 @@ if (boot) {
   // also covers anything emitted between the injected snapshot and the listeners going live
   if (a0) renderAdaptive(a0);
   if (s0) render(s0);
-  const [u0, c0, l0, w0] = await Promise.all([call<UpdateView>("get_update"), call<CameraSettings>("get_camera"), call<LoginStatus>("get_login"), call<AwaySettings>("get_away")]);
+  const [u0, c0, l0, w0, k0, m0] = await Promise.all([call<UpdateView>("get_update"), call<CameraSettings>("get_camera"), call<LoginStatus>("get_login"), call<AwaySettings>("get_away"), call<Hotkeys>("get_hotkeys"), call<boolean>("get_menu_panel")]);
+  if (k0) hotkeys.render(k0);
   if (u0) renderUpdate(u0);
   if (c0) renderCamera(c0);
   if (w0) renderAway(w0);
   if (l0) renderLogin(l0);
+  if (m0 != null) panelSwitch.set(m0);
 })();
 
 // ---------------------------------------------------------------- native window behaviour

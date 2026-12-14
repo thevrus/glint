@@ -76,6 +76,10 @@ export interface CameraSettings {
   onAir: boolean;
 }
 
+export type HotkeyName = "toggle" | "brighter" | "dimmer";
+/** Recorded shortcuts by name, as the backend stores them: "Control+Alt+KeyL". */
+export type Hotkeys = Partial<Record<HotkeyName, string>>;
+
 /** Lights off while the display sleeps, back on when it wakes. */
 export interface AwaySettings {
   enabled: boolean;
@@ -136,5 +140,8 @@ export function throttled<T>(fn: (v: T) => Promise<unknown>, gap = 60): (v: T) =
     void pump();
   };
 }
+
+/** Unlike `call`, the error comes back to the caller, which shows it beside the shortcut. */
+export const setHotkey = (name: HotkeyName, keys: string | null) => invoke<Hotkeys>("set_hotkey", { name, keys });
 
 export const on = <T>(name: string, f: (p: T) => void) => listen<T>(name, (e) => f(e.payload));

@@ -7,7 +7,7 @@ use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem,
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
-const ID: &str = "main";
+pub const ID: &str = "main";
 static LAST_SIG: Mutex<String> = Mutex::new(String::new());
 
 pub fn all_presets(app: &AppHandle) -> Vec<Preset> {
@@ -80,8 +80,8 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let mut b = TrayIconBuilder::with_id(ID)
         .icon(icon)
         .tooltip("Glint")
-        // Left click drops the panel; right click keeps the native menu.
-        .show_menu_on_left_click(false)
+        // Left click drops the panel (or the menu, with the panel off in Settings); right click keeps the native menu.
+        .show_menu_on_left_click(crate::popover::plain(app))
         .on_tray_icon_event(|tray, e| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Down, rect, .. } = e {
                 crate::popover::toggle(tray.app_handle(), rect);

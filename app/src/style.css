@@ -229,6 +229,7 @@ h1 { margin: 0; min-width: 0; font-size: 26px; line-height: 1.15; font-weight: 7
 .btn.primary:active { opacity: 0.75; }
 .btn:disabled { opacity: 0.5; }
 .btn.small { height: 26px; padding: 0 10px; }
+.btn.small.keys { min-width: 84px; font-variant-numeric: tabular-nums; }
 .btn.small.on { background: var(--accent-fill); color: var(--on-accent); }
 .btn.danger { color: var(--red); display: grid; place-items: center; padding: 0 7px; }
 .link { appearance: none; background: none; border: 0; padding: 0; color: var(--accent-text); font-weight: 500; }

@@ -237,7 +237,7 @@ pub fn spawn(app: AppHandle, rx: Receiver<Msg>) {
         .name("device".into())
         .spawn(move || {
             let mut api = loop {
-                match HidApi::new() {
+                match glint_core::hid() {
                     Ok(a) => break a,
                     Err(e) => {
                         mark_disconnected(&app, Some(e.to_string()));

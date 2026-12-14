@@ -13,7 +13,8 @@
   <a href="https://github.com/thevrus/glint/releases/latest/download/Glint.dmg"><b>Download for Mac</b></a> ·
   <a href="https://thevrus.github.io/glint/">Website</a> ·
   <a href="#install">Homebrew</a> ·
-  <a href="#command-line">CLI</a>
+  <a href="#command-line">CLI</a> ·
+  <a href="#links">Links</a>
 </p>
 
 <p align="center">
@@ -42,7 +43,9 @@ I wanted to turn the light on before a call, pick a colour for the back, and hav
 - **On-air wall.** Optionally, the back light turns red while a camera is on, so anyone walking in can see you're on a call.
 - **Off when the display sleeps.** An option in Settings: the lights switch off when the display sleeps and come back on when it wakes, unless you changed them meanwhile.
 - **Menu bar.** Click the icon for a panel: tap a light to toggle it, drag across it to dim, pick a colour temperature or preset, and turn Adaptive on or off. Right-click for the full menu.
-- **CLI.** One `glint` binary for scripts and shortcuts.
+- **Keyboard shortcuts.** Record keys in Settings for on or off, brighter and dimmer; they work from any app. None is set until you pick one, and no Accessibility permission is needed.
+- **Links.** `glint://` links for Raycast, Alfred, Stream Deck and Shortcuts. See [Links](#links).
+- **CLI.** A `glint` command for scripts and shortcuts, inside the app and kept up to date with it. It works while the app is open.
 
 It reconnects on its own after sleep or a dropped Bluetooth link. The only network request it makes is a daily check for a new version on GitHub, which you can turn off in the menu bar.
 
@@ -66,9 +69,13 @@ Then connect the light by USB, or pair it in System Settings > Bluetooth, quit G
 
 ## Command line
 
+The `glint` command ships inside the app. Homebrew puts it on your path; with the DMG, link it once:
+
 ```sh
-cargo install --path core
+sudo ln -sf /Applications/Glint.app/Contents/MacOS/glint /usr/local/bin/glint
 ```
+
+From a checkout, `cargo install --path core` builds it instead.
 
 ```sh
 glint                      # current state
@@ -92,6 +99,22 @@ glint back-color ff5a3c 3  # zone 3 only, 1 to 7 from the left
 glint back-zones ff0000 ff8000 ffff00 00ff00 00ffff 0000ff ff00ff   # all seven at once
 glint devices              # list connected lights
 ```
+
+## Links
+
+While Glint is running, `glint://` links do the same as the command, which suits Raycast, Alfred, Stream Deck and Shortcuts' **Open URLs**. The window and menu bar follow at once.
+
+```text
+glint://on    glint://off    glint://toggle
+glint://back-on    glint://back-off    glint://back-toggle
+glint://brightness/250    glint://brightness/60%25    glint://brightness/+50    glint://brightness/-10%25
+glint://temp/4400    glint://temp/+300
+glint://back-brightness/70    glint://back-brightness/+10
+glint://preset/call    glint://preset/Video%20Call      # a preset's name or id
+glint://show                                             # open the window
+```
+
+`%25` is how a link writes a percent sign, and `%20` a space. Links only change the lights, never settings, since any web page can ask your browser to open one.
 
 ## Supported lights
 

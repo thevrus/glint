@@ -60,6 +60,11 @@ jobs:
           body=$(git for-each-ref --format='%(if:equals=tag)%(objecttype)%(then)%(contents:subject)%0a%0a%(contents:body)%(end)' "refs/tags/$GITHUB_REF_NAME")
           { echo "body<<EOF_NOTES"; echo "$body"; echo "EOF_NOTES"; } >> "$GITHUB_OUTPUT"
 
+      # The `glint` command ships inside the app as a sidecar (tauri.cli.json), so the cask can
+      # link it and the updater keeps it current along with the app.
+      - name: Build the glint command for the app bundle
+        run: ./scripts/cli-sidecar.sh
+
       - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # action-v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -70,7 +75,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Glint __VERSION__
           releaseBody: ${{ steps.notes.outputs.body }}
-          args: --target universal-apple-darwin
+          args: --target universal-apple-darwin --config src-tauri/tauri.cli.json
 
       # A name without the version, so the README can link straight to the newest download.
       - name: Add the stable download name
@@ -86,6 +91,9 @@ jobs:
           git fetch origin main
           git checkout -f -B main origin/main
           sed -i '' -E "s/^  version \".*\"/  version \"${GITHUB_REF_NAME#v}\"/; s/^  sha256 \".*\"/  sha256 \"$sha\"/" Casks/glint.rb
+          # Link the bundled `glint` command. Added here, with the version that ships it: a cask on
+          # main naming a binary its pinned release lacks would fail every install until then.
+          grep -q '^  binary ' Casks/glint.rb || perl -0pi -e 's|^(  app "Glint\.app"\n)|$1  binary "#{appdir}/Glint.app/Contents/MacOS/glint"\n|m' Casks/glint.rb
           git diff --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

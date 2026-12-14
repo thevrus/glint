@@ -1,0 +1,62 @@
+---
+// Closing call to action, after Couchjet's: a rounded card on the container,
+// copy on the left, and the real app on the right, running off the card's
+// bottom edge.
+import { Image } from 'astro:assets';
+import app from '../assets/app/back-dark.png';
+---
+
+<section class="cta-band pb-[clamp(5rem,11vw,8.5rem)]">
+  <div class="card on-dark relative isolate overflow-hidden">
+   <div class="inner grid md:grid-cols-[1fr_minmax(0,22rem)] md:gap-12">
+    <div class="pt-[clamp(3.5rem,9vw,6.5rem)] md:pb-[clamp(3.5rem,9vw,6.5rem)]">
+      <h2 class="max-w-[12em] font-display text-h2 font-semibold">
+        Your Litra, without G&nbsp;HUB.
+      </h2>
+      <p class="mt-6 max-w-[30rem] text-lead text-dim">
+        Free for macOS 14 or later, on Apple silicon and Intel. For Litra Beam&nbsp;LX, Litra Beam and Litra Glow.
+      </p>
+      <a
+        href="https://github.com/thevrus/glint/releases/latest/download/Glint.dmg"
+        class="cta mt-9 inline-block rounded-full px-9 py-[1.125rem] text-body font-semibold text-ink [text-box:trim-both_cap_alphabetic]"
+      >Download for Mac</a>
+      <p class="mt-5 text-caption text-dim">
+        Or <a href="https://github.com/thevrus/glint#install" class="text-paper underline decoration-paper/30 underline-offset-[0.2em] transition-colors hover:decoration-paper">install with Homebrew</a>, with no warning to click through.
+      </p>
+    </div>
+    <div class="shot relative mx-auto mt-12 w-[min(78%,20rem)] self-end md:mt-0 md:w-full md:pt-14">
+      <Image src={app} alt="Glint's back light tab: a colour for each of the seven zones of a Litra Beam LX" widths={[360, 640, 840]} sizes="(min-width: 768px) 352px, 78vw" format="avif" quality={70} loading="lazy" decoding="async" class="block w-full rounded-t-[1.75rem]" />
+    </div>
+   </div>
+  </div>
+</section>
+
+<style>
+  /* The card sits wider than the column, so the copy and the app inside it
+     line up with every other section's edges. Where the page has no room
+     beside the column (phones), it runs edge to edge with square corners. */
+  .cta-band { container-type: inline-size; }
+  .card {
+    --side: max(var(--gutter), (100cqw - 72rem) / 2);
+    width: min(100cqw - 2 * clamp(0px, var(--side) - 1.5rem, 1rem), 84rem);
+    margin-inline: auto;
+    border-radius: clamp(0px, (var(--side) - 1.5rem) * 2, 2rem);
+  }
+  .inner {
+    width: min(100cqw - 2 * var(--gutter), 72rem);
+    /* Centred in the card, it lands on the page's column exactly. */
+    margin-inline: auto;
+  }
+  /* The closing card goes back to the lamp's dark room: the near-black of the
+     app's own window, with an edge that catches the light along its top. */
+  .card {
+    background: var(--color-raised);
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-paper) 7%, transparent);
+  }
+  /* The app fades into the card toward the bottom, so the edge never cuts it. */
+  .shot img {
+    -webkit-mask-image: linear-gradient(#000 52%, rgb(0 0 0 / 0.7) 70%, rgb(0 0 0 / 0.3) 85%, transparent 100%);
+    mask-image: linear-gradient(#000 52%, rgb(0 0 0 / 0.7) 70%, rgb(0 0 0 / 0.3) 85%, transparent 100%);
+    box-shadow: 0 0 0 1px var(--color-line);
+  }
+</style>

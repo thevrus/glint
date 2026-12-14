@@ -1,0 +1,223 @@
+---
+// What Glint does, six ways. Each icon draws one feature in the same hand: line
+// work in paper, a step down, and the part that gives off light in pure white. They
+// play once as they come into view and again on hover. Every icon is drawn in
+// its resting state, so with no JS or reduced motion it is simply there.
+const features = [
+  {
+    icon: 'slider',
+    title: 'Brightness in one drag',
+    body: 'The simple view is one big slider and a row of colour temperatures. The detailed view has everything else.',
+  },
+  {
+    icon: 'camera',
+    title: 'On when the camera is',
+    body: 'Zoom, Meet, Teams or FaceTime opens a camera and the light comes on, then goes back after the call. Glint never sees a frame.',
+  },
+  {
+    icon: 'zones',
+    title: 'Seven zones on the back',
+    body: 'A colour for each zone, Match Screen to follow your display, or Rainbow, Aurora, Ocean, Ember and Breathe.',
+  },
+  {
+    icon: 'arc',
+    title: 'Warm and dim at night',
+    body: 'Adaptive runs cool and bright by day and warm by night, switching at the two times you pick.',
+  },
+  {
+    icon: 'sleep',
+    title: 'Sleeps with your display',
+    body: 'The lights go off when the display sleeps and come back when it wakes, unless you changed them in between.',
+  },
+  {
+    icon: 'prompt',
+    title: 'Free, and in the open',
+    body: 'No account and nothing to pay. Anyone can read the code, and the glint command runs it from scripts.',
+  },
+];
+---
+
+<section id="features" class="wrap band">
+  <h2 class="font-display text-h2 font-semibold">
+    All of the light.<br />None of G&nbsp;HUB.
+  </h2>
+  <p class="mt-6 max-w-[38rem] text-lead text-dim">
+    Glint speaks to your Litra itself, over USB or Bluetooth, in the same HID++ protocol as Logitech mice. It reconnects after sleep and makes one network request a day, to check for a new version.
+  </p>
+
+  <ul class="mt-[clamp(4rem,9vw,6.5rem)] grid gap-x-12 gap-y-14 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-20">
+    {features.map((f, n) => (
+      <li class="feature" data-icon={f.icon} style={`--n: ${n}`}>
+        <svg class="icon" viewBox="0 0 24 24" width="36" height="36" aria-hidden="true">
+          {f.icon === 'slider' && (
+            <>
+              <line class="track" x1="3" y1="12" x2="21" y2="12" />
+              <line class="fill lit" x1="3" y1="12" x2="21" y2="12" pathLength="100" />
+              <circle class="knob" cx="15" cy="12" r="2.75" />
+            </>
+          )}
+          {f.icon === 'camera' && (
+            <>
+              <rect x="2.5" y="6.75" width="13" height="10.5" rx="2.5" />
+              <path class="lens" d="M15.5 10.4 21 7.6v8.8l-5.5-2.8" />
+              <circle class="tally lit-fill" cx="6.25" cy="10.25" r="1.1" />
+            </>
+          )}
+          {f.icon === 'zones' && (
+            <>
+              <rect x="1.75" y="8.5" width="20.5" height="7" rx="3.5" />
+              {[4.75, 7.15, 9.6, 12, 14.4, 16.85, 19.25].map((x, i) => (
+                <line class="zone lit" style={`--i: ${i}`} x1={x} y1="12" x2={x} y2="12" />
+              ))}
+            </>
+          )}
+          {f.icon === 'arc' && (
+            <>
+              <path class="track" d="M4 18a8 8 0 0 1 16 0" />
+              <line x1="2" y1="18" x2="22" y2="18" />
+              <g class="sun"><circle class="lit-fill" cx="12" cy="10" r="1.9" /></g>
+            </>
+          )}
+          {f.icon === 'sleep' && (
+            <>
+              <line class="bar lit" x1="8" y1="2.6" x2="16" y2="2.6" />
+              <rect x="3" y="5.25" width="18" height="12" rx="2" />
+              <rect class="screen" x="5.25" y="7.5" width="13.5" height="7.5" rx="0.75" />
+              <path d="M12 17.25v3M8.5 20.75h7" />
+            </>
+          )}
+          {f.icon === 'prompt' && (
+            <>
+              <path class="chevron" d="m3.25 8 4 4-4 4" />
+              <line class="cursor lit" x1="10.75" y1="16" x2="17.25" y2="16" />
+            </>
+          )}
+        </svg>
+        <h3 class="mt-6 text-title font-semibold">{f.title}</h3>
+        <p class="mt-2 max-w-[22rem] text-ui text-dim">{f.body}</p>
+      </li>
+    ))}
+  </ul>
+</section>
+
+<script>
+  // Play each icon once as it scrolls into view (staggered across a row), and
+  // again when the pointer comes onto its feature. Restarting means dropping
+  // the class, forcing a style flush, and adding it back.
+  const items = [...document.querySelectorAll<HTMLElement>('.feature')];
+  const play = (el: HTMLElement) => {
+    el.classList.remove('play');
+    void el.offsetWidth;
+    el.classList.add('play');
+  };
+
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const seen = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          seen.unobserve(e.target);
+          const el = e.target as HTMLElement;
+          const col = Number(el.style.getPropertyValue('--n')) % 3;
+          setTimeout(() => play(el), col * 140);
+        }
+      },
+      { rootMargin: '0px 0px -18% 0px' },
+    );
+    for (const el of items) {
+      seen.observe(el);
+      el.addEventListener('pointerenter', (e) => {
+        if (e.pointerType === 'mouse' && !el.querySelector('.icon')!.getAnimations({ subtree: true }).some((a) => a.playState === 'running')) play(el);
+      });
+    }
+  }
+</script>
+
+<style>
+  /* One hand for all six: a round 1.6 stroke in paper at 72%, the light in
+     full white, so what glows is the brightest thing in each mark. */
+  .icon {
+    display: block;
+    /* The marks sit ~2 units inside their 24-unit box; pull the box out so the
+       strokes, not the box, line up with the title's left edge. */
+    margin-inline-start: -3px;
+    overflow: visible;
+    fill: none;
+    stroke: color-mix(in srgb, var(--color-paper) 72%, transparent);
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .icon :global(*) { transform-box: view-box; }
+  .icon .lit { stroke: var(--color-accent); }
+  .icon .lit-fill { fill: var(--color-accent); stroke: none; }
+  .icon .track { opacity: 0.4; }
+
+  /* Slider: the level dips and comes back up. The fill is a dash, so its round
+     caps stay round the whole way. Resting level is 67%, the knob at x 15. */
+  .icon .fill { stroke-dasharray: 67 100; }
+  .icon .knob { fill: var(--color-bg); stroke: var(--color-accent); }
+  .play .fill { animation: slider-fill 1500ms var(--ease-lamp); }
+  .play .knob { animation: slider-knob 1500ms var(--ease-lamp); }
+  @keyframes slider-fill { 40% { stroke-dasharray: 22 100; } }
+  @keyframes slider-knob { 40% { transform: translateX(-8.1px); } }
+
+  /* Camera: the lens opens, then the light on it flickers on, like the lamp. */
+  .play .lens { animation: camera-lens 1300ms var(--ease-lamp); }
+  .play .tally { animation: camera-tally 1300ms linear; }
+  @keyframes camera-lens { 0% { transform: translateX(-1.5px); } 30% { transform: translateX(0.6px); } }
+  @keyframes camera-tally {
+    0%, 30% { opacity: 0.12; }
+    38% { opacity: 1; }
+    46% { opacity: 0.3; }
+    58%, 100% { opacity: 1; }
+  }
+
+  /* Zones: a colour sweeps down the bar, one zone after another. */
+  .icon .zone { stroke-width: 2.1; }
+  .play .zone { animation: zone 900ms var(--ease-lamp) calc(var(--i) * 85ms) both; }
+  @keyframes zone {
+    0% { opacity: 1; }
+    35% { opacity: 0.18; }
+    100% { opacity: 1; }
+  }
+
+  /* Adaptive: the sun crosses the sky from morning to evening, brightening to
+     its peak at noon and settling low in the west. */
+  .icon .sun { transform-origin: 12px 18px; transform: rotate(62deg); }
+  .play .sun { animation: sun 2200ms cubic-bezier(0.45, 0, 0.25, 1); }
+  .play .sun circle { animation: sun-tone 2200ms linear; }
+  @keyframes sun {
+    0% { transform: rotate(-80deg); opacity: 0; }
+    10% { opacity: 1; }
+  }
+  @keyframes sun-tone {
+    0% { opacity: 0.45; }
+    45% { opacity: 1; }
+  }
+
+  /* Display sleep: the screen goes dark, then the light on top of it; both
+     come back when it wakes. */
+  .icon .screen { fill: var(--color-paper); stroke: none; opacity: 0.16; }
+  .play .screen { animation: screen 2400ms ease-in-out; }
+  .play .bar { animation: bar 2400ms ease-in-out; }
+  @keyframes screen { 22%, 62% { opacity: 0; } }
+  @keyframes bar {
+    0%, 28% { opacity: 1; }
+    36%, 66% { opacity: 0.12; }
+    76%, 100% { opacity: 1; }
+  }
+
+  /* Prompt: the chevron steps in and the cursor blinks three times. */
+  .play .chevron { animation: chevron 600ms var(--ease-lamp); }
+  .play .cursor { animation: cursor 1500ms steps(1, end); }
+  @keyframes chevron { 0% { transform: translateX(-2px); } }
+  @keyframes cursor {
+    0%, 33%, 66% { opacity: 0; }
+    16%, 50%, 83%, 100% { opacity: 1; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .play :global(*) { animation: none !important; }
+  }
+</style>

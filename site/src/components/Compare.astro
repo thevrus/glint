@@ -1,0 +1,121 @@
+---
+// Adapted from Couchjet's comparison table, on Glint's black. The G HUB column
+// follows what Logitech's support pages list; a dash means they don't list it.
+const both = [
+  'Front light brightness and colour temperature',
+  'Back light colour',
+  'Six built-in presets, plus your own',
+];
+const only = [
+  'Turns on with the camera on a Mac',
+  'A colour for each of the seven back zones',
+  'Match Screen: the back light follows your display',
+  'Cool by day, warm and dim at night',
+  'Off when the display sleeps, back on when it wakes',
+  'A command line tool for scripts',
+];
+const check = 'M5 12.8l4.4 4.4L19 7.4';
+// Why not G HUB, in three facts. Glint's numbers are measured on its release
+// (Glint.dmg, 0.1.6); G HUB's come from Logitech's own macOS support pages.
+const why = [
+  {
+    figure: '7 MB',
+    label: 'The whole download',
+    body: 'One menu bar app. G HUB is Logitech’s suite for every G mouse, keyboard, headset and racing wheel, there to dim one light.',
+  },
+  {
+    figure: '0',
+    label: 'Background services',
+    body: 'Quit Glint and nothing is left running. G HUB installs a launch agent and an updater daemon that start with your Mac.',
+  },
+  {
+    figure: '1',
+    label: 'Permission, if you want it',
+    body: 'Screen Recording, for Match Screen. G HUB asks for Keychain, Screen Recording and Accessibility, plus a driver extension that needs your admin password.',
+  },
+];
+---
+
+<section id="compare" class="wrap band">
+  <h2 class="font-display text-h2 font-semibold">
+    Why not just G&nbsp;HUB?
+  </h2>
+  <p class="mt-6 max-w-[38rem] text-lead text-dim">
+    Logitech’s answer to a desk light is its whole gaming suite. It works, and it brings along everything else it was built for.
+  </p>
+
+  <dl class="mt-[clamp(3rem,7vw,5rem)] grid gap-x-12 gap-y-12 lg:grid-cols-3">
+    {why.map((w) => (
+      <div>
+        <dt>
+          <span class="block font-display text-h2 font-semibold tabular-nums text-accent">{w.figure}</span>
+          <span class="mt-3 block text-title font-semibold">{w.label}</span>
+        </dt>
+        <dd class="mt-2 max-w-[22rem] text-ui text-dim">{w.body}</dd>
+      </div>
+    ))}
+  </dl>
+
+  <h3 class="mt-[clamp(5rem,10vw,7.5rem)] font-display text-h3 font-semibold">Side by side</h3>
+
+  <table class="compare mt-4 w-full table-fixed border-collapse text-left">
+    <colgroup>
+      <col />
+      <col class="w-[4.5rem] sm:w-[10rem]" />
+      <col class="w-[5.5rem] sm:w-[10rem]" />
+    </colgroup>
+    <thead>
+      <tr>
+        <th scope="col" class="compare-head"><span class="sr-only">Feature</span></th>
+        <th scope="col" class="compare-head px-1 pt-5 pb-4 text-center align-bottom text-ui font-semibold text-dim sm:text-body">G&nbsp;HUB</th>
+        <th scope="col" class="compare-head win-head rounded-t-2xl px-1 pt-5 pb-4 text-center align-bottom text-title font-semibold text-accent sm:text-h3">Glint</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><th scope="rowgroup" class="pt-10 pb-4 text-title font-semibold">In both</th><td aria-hidden="true"></td><td class="win" aria-hidden="true"></td></tr>
+      {both.map((f) => (
+        <tr class="row">
+          <th scope="row" class="py-5 pr-4 text-ui font-normal sm:text-body">{f}</th>
+          <td class="text-center"><svg class="mx-auto text-dim" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Yes"><path d={check} /></svg></td>
+          <td class="win text-center"><svg class="mx-auto text-accent" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Yes"><path d={check} /></svg></td>
+        </tr>
+      ))}
+    </tbody>
+    <tbody>
+      <tr><th scope="rowgroup" class="pt-[4.5rem] pb-4 text-title font-semibold">Only in Glint</th><td aria-hidden="true"></td><td class="win" aria-hidden="true"></td></tr>
+      {only.map((f) => (
+        <tr class="row">
+          <th scope="row" class="py-5 pr-4 text-ui font-normal sm:text-body">{f}</th>
+          <td class="text-center"><span class="text-[1.25rem] leading-none text-dim" role="img" aria-label="Not listed">&ndash;</span></td>
+          <td class="win text-center"><svg class="mx-auto text-accent" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Yes"><path d={check} /></svg></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+
+  <p class="mt-10 max-w-[32rem] text-caption text-dim">
+    G&nbsp;HUB facts follow Logitech’s support pages for G&nbsp;HUB on macOS and for the Litra Beam and Beam&nbsp;LX, read on 14&nbsp;December 2026. A dash means the pages don’t list it; they list turning on with the camera for Windows only, as a beta. Glint is not affiliated with Logitech.
+  </p>
+</section>
+
+<style>
+  /* The header stays put while the rows scroll under it, through glass. */
+  .compare-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: color-mix(in srgb, var(--color-bg) 72%, transparent);
+    -webkit-backdrop-filter: saturate(160%) blur(20px);
+    backdrop-filter: saturate(160%) blur(20px);
+    box-shadow: inset 0 -1px var(--color-line);
+  }
+  /* Glint's column is lit faintly: the lamp's white at a few percent. */
+  .win { background: color-mix(in srgb, var(--color-accent) 4%, transparent); }
+  .win-head { background: linear-gradient(color-mix(in srgb, var(--color-accent) 4%, transparent), color-mix(in srgb, var(--color-accent) 4%, transparent)), color-mix(in srgb, var(--color-bg) 72%, transparent); }
+  tbody:last-child tr:last-child .win { border-radius: 0 0 1rem 1rem; }
+  .row { border-top: 1px solid var(--color-line); }
+  @media (prefers-reduced-transparency: reduce) {
+    .compare-head { background: var(--color-bg); backdrop-filter: none; -webkit-backdrop-filter: none; }
+    .win-head { background: color-mix(in srgb, var(--color-accent) 4%, var(--color-bg)); }
+  }
+</style>

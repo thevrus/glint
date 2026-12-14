@@ -1,0 +1,85 @@
+---
+// After Couchjet's footer: one row of links, two quiet lines, and the brand word
+// full-bleed underneath, cut partway down the letters and faded so the cut is
+// never a line. Here the word is lit like the lamp: a band of light rests
+// across it and sweeps once as the page ends.
+const year = new Date().getFullYear();
+const links = [
+  { href: '#features', label: 'Features' },
+  { href: '#compare', label: 'Compare' },
+  { href: 'https://github.com/thevrus/glint/releases/latest/download/Glint.dmg', label: 'Download' },
+  { href: 'https://github.com/thevrus/glint', label: 'GitHub' },
+];
+---
+
+<footer class="pb-7">
+  <div class="wrap">
+    <div class="mb-8 h-px rounded-full bg-line"></div>
+    <nav aria-label="Footer" class="flex flex-wrap gap-x-7 text-ui">
+      {links.map((l) => (
+        <a class="inline-flex min-h-11 items-center text-dim transition-colors duration-150 hover:text-paper" href={l.href}>{l.label}</a>
+      ))}
+    </nav>
+    <p class="mt-6 max-w-[30rem] text-caption text-dim">
+      Not affiliated with or endorsed by Logitech. Litra and G&nbsp;HUB are trademarks of their owner.
+    </p>
+    <p class="mt-4 text-caption text-dim">&copy; {year} Glint &middot; Free, with the source on GitHub.</p>
+  </div>
+
+  <div class="signature-clip mt-12 overflow-hidden text-center select-none" aria-hidden="true">
+    <span class="sig-stack font-display font-semibold leading-none whitespace-nowrap">
+      <span class="sig-base">Glint</span>
+      <span class="sig-lit">Glint</span>
+    </span>
+  </div>
+</footer>
+
+<style>
+  .signature-clip {
+    /* The word spans the content column, so it lines up with the text above. */
+    font-size: calc(min(100vw - 2 * var(--gutter), 72rem) / 2.05);
+    height: 0.74em;
+    -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 22%, rgb(0 0 0 / 0.93) 31%, rgb(0 0 0 / 0.82) 40%, rgb(0 0 0 / 0.69) 49%, rgb(0 0 0 / 0.55) 58%, rgb(0 0 0 / 0.41) 67%, rgb(0 0 0 / 0.28) 75%, rgb(0 0 0 / 0.17) 83%, rgb(0 0 0 / 0.08) 90%, rgb(0 0 0 / 0.02) 96%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 0%, #000 22%, rgb(0 0 0 / 0.93) 31%, rgb(0 0 0 / 0.82) 40%, rgb(0 0 0 / 0.69) 49%, rgb(0 0 0 / 0.55) 58%, rgb(0 0 0 / 0.41) 67%, rgb(0 0 0 / 0.28) 75%, rgb(0 0 0 / 0.17) 83%, rgb(0 0 0 / 0.08) 90%, rgb(0 0 0 / 0.02) 96%, transparent 100%);
+  }
+  .sig-stack {
+    display: grid;
+    margin-top: -0.02em;
+    letter-spacing: -0.035em;
+  }
+  .sig-base, .sig-lit { grid-area: 1 / 1; display: block; }
+  .sig-base { color: color-mix(in srgb, var(--color-paper) 8%, transparent); }
+  /* A second copy, a step deeper, shows only through a soft band. */
+  .sig-lit {
+    color: color-mix(in srgb, var(--color-accent) 22%, transparent);
+    -webkit-mask-image: linear-gradient(100deg, transparent 38%, #000 50%, transparent 62%);
+    mask-image: linear-gradient(100deg, transparent 38%, #000 50%, transparent 62%);
+    -webkit-mask-size: 280% 100%;
+    mask-size: 280% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-position: 70% 0;
+    mask-position: 70% 0;
+  }
+  .sweep .sig-lit { animation: sweep 2600ms cubic-bezier(0.45, 0, 0.25, 1); }
+  @keyframes sweep {
+    0% { -webkit-mask-position: 0% 0; mask-position: 0% 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sweep .sig-lit { animation: none; }
+  }
+</style>
+
+<script>
+  // The light sweeps across the word once, when it comes into view. At rest
+  // the band sits still, so nothing depends on this running.
+  const clip = document.querySelector<HTMLElement>('.signature-clip');
+  if (clip) {
+    const io = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      io.disconnect();
+      clip.classList.add('sweep');
+    }, { threshold: 0.6 });
+    io.observe(clip);
+  }
+</script>

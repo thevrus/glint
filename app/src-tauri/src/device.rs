@@ -423,6 +423,21 @@ pub fn preset_of(s: &Snapshot) -> Preset {
     p.clamped()
 }
 
+/// Put `p` into the snapshot. The back light's values only on lights that have one; `zones`
+/// false keeps the snapshot's (a running mode's frame).
+pub fn show_preset(s: &mut Snapshot, p: &Preset, zones: bool) {
+    s.front_on = p.front_on;
+    s.brightness = p.brightness;
+    s.temperature = p.temperature;
+    if s.has_back {
+        s.back_on = p.back_on;
+        s.back_brightness = p.back_brightness;
+        if zones {
+            s.zones = p.zones.clone();
+        }
+    }
+}
+
 /// Bring one light to `p`. Whatever goes off goes dark first, so its other values never show
 /// on the way out (Cool Focus's pale blue zones flashing after Video Call). Whatever comes on
 /// comes on last, already holding the new values. The back light is set only on a light that

@@ -70,6 +70,15 @@ export interface CameraSettings {
   enabled: boolean;
   /** The back light comes on and goes off with the front one. */
   back: boolean;
+  /** Ease into the Video Call preset, and back to the old look when the call ends. */
+  scene: boolean;
+  /** The back light turns red across every zone while a camera is on. */
+  onAir: boolean;
+}
+
+/** Lights off while the display sleeps, back on when it wakes. */
+export interface AwaySettings {
+  enabled: boolean;
 }
 
 /** Open at Login, as macOS reports it. */

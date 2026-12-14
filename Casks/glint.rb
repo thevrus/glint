@@ -1,7 +1,7 @@
 # version and sha256 are rewritten by .github/workflows/release.yml on every release.
 cask "glint" do
-  version "0.1.5"
-  sha256 "bcb8790415cceb6e150c1e13a686a00215ba488ce137820bf6fd96691983d272"
+  version "0.1.6"
+  sha256 "4a7374d23ac1c076b7353f5c47fd69857a15bdbd37a45a5bd466af5e2b2469cc"
 
   url "https://github.com/thevrus/glint/releases/download/v#{version}/Glint_#{version}_universal.dmg"
   name "Glint"

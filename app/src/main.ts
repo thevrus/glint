@@ -1,5 +1,5 @@
 import "./style.css";
-import { call, on, setErrorHandler, throttled, type AdaptiveView, type CameraSettings, type LoginStatus, type Preset, type State, type UpdateView } from "./api";
+import { call, on, setErrorHandler, throttled, type AdaptiveView, type AwaySettings, type CameraSettings, type LoginStatus, type Preset, type State, type UpdateView } from "./api";
 import { bigSlider, colorPicker, segmented, thinSlider, toggle, verticalSlider } from "./controls";
 import { createAdaptive } from "./adaptive-ui";
 import { css, kelvinGradient, kelvinRgb, mix, hexToRgb, type RGB } from "./color";
@@ -298,19 +298,31 @@ function renderUpdate(u: UpdateView) {
   updateAuto.set(u.auto);
 }
 // Lights on with the camera: the back-light row only matters while the option is on.
-let cam: CameraSettings = { enabled: false, back: true };
+let cam: CameraSettings = { enabled: false, back: true, scene: true, onAir: false };
 const saveCam = (p: Partial<CameraSettings>) => void call("set_camera", { settings: { ...cam, ...p } });
 const camOn = toggle("Turn on with camera", (enabled) => saveCam({ enabled }));
+const camScene = toggle("Video Call look", (scene) => saveCam({ scene }));
+const camSceneRow = row("Video Call look", camScene.el, "Eases into the Video Call preset, then back to what you had.");
 const camBack = toggle("Back light too", (back) => saveCam({ back }));
 const camBackRow = row("Back light too", camBack.el);
-const syncCamBack = () => { camBackRow.hidden = !cam.enabled || !st?.hasBack; };
+const camAir = toggle("On-air wall", (onAir) => saveCam({ onAir }));
+const camAirRow = row("On-air wall", camAir.el, "The back light turns red while a camera is on.");
+const syncCamBack = () => {
+  camSceneRow.hidden = !cam.enabled;
+  camBackRow.hidden = camAirRow.hidden = !cam.enabled || !st?.hasBack;
+};
 syncCamBack();
 function renderCamera(c: CameraSettings) {
   cam = c;
   camOn.set(c.enabled);
+  camScene.set(c.scene);
   camBack.set(c.back);
+  camAir.set(c.onAir);
   syncCamBack();
 }
+const awaySwitch = toggle("Off when the display sleeps", (enabled) => void call("set_away", { settings: { enabled } }));
+const awayRow = row("Off when the display sleeps", awaySwitch.el, "Back on when it wakes, unless you changed the lights meanwhile.");
+const renderAway = (a: AwaySettings) => awaySwitch.set(a.enabled);
 // The backend answers every change, failed or not, with a "login" event that redraws the switch.
 const loginSwitch = toggle("Open at login", (on) => void call("set_login", { on }));
 const loginSub = h("small");
@@ -326,8 +338,8 @@ const openSettings = () => { gearSheet.showModal(); gearSheet.focus(); };
 gearSheet.append(
   h("div", { class: "sheet-head" }, h("h3", { text: "Settings" }), h("button", { type: "button", class: "btn primary", text: "Done", onClick: () => gearSheet.close() })),
   h("div", { class: "sheet-body" },
-    h("h4", { text: "General" }), h("div", { class: "group" }, loginRow),
-    h("h4", { text: "Camera" }), h("div", { class: "group" }, row("Turn on with camera", camOn.el, "On while any app uses a camera, off again 3 seconds after it stops."), camBackRow),
+    h("h4", { text: "General" }), h("div", { class: "group" }, loginRow, awayRow),
+    h("h4", { text: "Camera" }), h("div", { class: "group" }, row("Turn on with camera", camOn.el, "On while any app uses a camera, back as it was 3 seconds after it stops."), camSceneRow, camBackRow, camAirRow),
     h("h4", { text: "Time of Day" }), adaptive.settings,
     h("h4", { text: "Presets" }), manageList,
     h("h4", { text: "Updates" }), h("div", { class: "group" }, row(updateName, updateBtn), row("Check automatically", updateAuto.el))),
@@ -499,6 +511,7 @@ if (boot) {
     on<string>("back-mode", setMode),
     on<UpdateView>("update", renderUpdate),
     on<CameraSettings>("camera", renderCamera),
+    on<AwaySettings>("away", renderAway),
     on<LoginStatus>("login", renderLogin),
   ]);
   const [s0, p0, a0, sync] = await Promise.all([call<State>("get_state"), call<Preset[]>("list_presets"), call<AdaptiveView>("get_adaptive"), call<string>("get_back_mode")]);
@@ -508,9 +521,10 @@ if (boot) {
   // also covers anything emitted between the injected snapshot and the listeners going live
   if (a0) renderAdaptive(a0);
   if (s0) render(s0);
-  const [u0, c0, l0] = await Promise.all([call<UpdateView>("get_update"), call<CameraSettings>("get_camera"), call<LoginStatus>("get_login")]);
+  const [u0, c0, l0, w0] = await Promise.all([call<UpdateView>("get_update"), call<CameraSettings>("get_camera"), call<LoginStatus>("get_login"), call<AwaySettings>("get_away")]);
   if (u0) renderUpdate(u0);
   if (c0) renderCamera(c0);
+  if (w0) renderAway(w0);
   if (l0) renderLogin(l0);
 })();
 

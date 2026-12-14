@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod adaptive;
+mod away;
 mod camera;
 mod device;
 mod effects;
@@ -53,6 +54,12 @@ pub fn notice(app: &AppHandle, msg: String) {
 
 // ---------------------------------------------------------------- commands
 
+/// A value changed by hand: Adaptive pauses and the camera and away hand the lights back.
+fn by_hand(app: &AppHandle) {
+    adaptive::manual(app);
+    camera::manual();
+}
+
 #[tauri::command]
 fn get_state(app: AppHandle) -> Snapshot {
     app.state::<Shared>().snap.lock().unwrap().clone()
@@ -66,13 +73,13 @@ async fn set_front_power(app: AppHandle, on: bool) -> Res<()> {
 
 #[tauri::command]
 async fn set_front_brightness(app: AppHandle, lm: u16) -> Res<()> {
-    adaptive::manual(&app);
+    by_hand(&app);
     run(&app, move |l| l.set_brightness(lm), move |s| s.brightness = lm)
 }
 
 #[tauri::command]
 async fn set_temperature(app: AppHandle, kelvin: u16) -> Res<()> {
-    adaptive::manual(&app);
+    by_hand(&app);
     run(&app, move |l| l.set_temperature(kelvin), move |s| s.temperature = kelvin)
 }
 
@@ -84,7 +91,7 @@ async fn set_back_power(app: AppHandle, on: bool) -> Res<()> {
 
 #[tauri::command]
 async fn set_back_brightness(app: AppHandle, pct: u8) -> Res<()> {
-    adaptive::manual(&app);
+    by_hand(&app);
     run(&app, move |l| l.set_back_brightness(pct), move |s| s.back_brightness = pct)
 }
 
@@ -101,7 +108,7 @@ async fn set_back_zone(app: AppHandle, zone: u8, color: String) -> Res<()> {
     not_syncing()?;
     let rgb = parse_hex(&color).ok_or("Not a valid colour.")?;
     let hex = to_hex(rgb);
-    adaptive::manual(&app);
+    by_hand(&app);
     let mut zones = store::zones_or_default(app.state::<Shared>().snap.lock().unwrap().zones.clone());
     run(&app, move |l| l.set_back_zone(zone, rgb), |s| {
         if (1..=store::ZONES as u8).contains(&zone) {
@@ -117,7 +124,7 @@ async fn set_back_all(app: AppHandle, color: String) -> Res<()> {
     not_syncing()?;
     let rgb = parse_hex(&color).ok_or("Not a valid colour.")?;
     let hex = to_hex(rgb);
-    adaptive::manual(&app);
+    by_hand(&app);
     run(&app, move |l| l.set_back_color(rgb), |s| {
         s.zones = vec![hex.clone(); store::ZONES];
         device::save_zones(&app, s.zones.clone());
@@ -139,17 +146,11 @@ pub fn apply_preset_by_id(app: &AppHandle, id: &str) -> Res<()> {
     // The preset sets the zones itself, so no restore first.
     screen::stop(app, false);
     let has_back = app.state::<Shared>().snap.lock().unwrap().has_back;
-    adaptive::manual(app);
-    camera::manual();
+    by_hand(app);
     let q = p.clone();
     run(app, move |l| device::apply_to(l, &q), |s| {
-        s.brightness = p.brightness;
-        s.temperature = p.temperature;
-        s.front_on = p.front_on;
+        device::show_preset(s, &p, true);
         if has_back {
-            s.back_brightness = p.back_brightness;
-            s.back_on = p.back_on;
-            s.zones = p.zones.clone();
             device::save_zones(app, p.zones);
         }
     })
@@ -339,6 +340,8 @@ fn main() {
             updater::update_set_auto,
             updater::update_later,
             updater::update_skip,
+            away::get_away,
+            away::set_away,
             camera::get_camera,
             camera::set_camera,
             login::get_login,
@@ -378,6 +381,7 @@ fn main() {
             device::spawn(handle.clone(), rx);
             adaptive::spawn(handle.clone(), arx);
             camera::spawn(handle.clone());
+            away::spawn(handle.clone());
             // An XPC round trip; the menu shows it once the answer is in.
             let h = handle.clone();
             std::thread::spawn(move || {

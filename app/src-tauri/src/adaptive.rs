@@ -419,7 +419,18 @@ pub fn tick(app: &AppHandle) {
         sh.adaptive.lock().unwrap().paused_until = None;
     }
     let view = build_view(&cfg, now, off, paused);
-    if cfg.enabled && paused.is_none() {
+    // The desk is empty: nothing is written to the lights, and the clock is not advanced, so a
+    // sunrise turn-on that falls due meanwhile happens on the first tick after the wake.
+    if crate::away::gone() {
+        // midnight passed while away: a frozen evening minute would never be "before sunrise"
+        if last_min.is_some_and(|lm| view.now_min < lm) {
+            sh.adaptive.lock().unwrap().last_min = Some(0.0);
+        }
+        show(app, view);
+        return;
+    }
+    // A call look is up: Adaptive picks up again once the camera puts the lights back.
+    if cfg.enabled && paused.is_none() && !crate::camera::holding() {
         apply(app, &cfg, &view, last_min);
     }
     sh.adaptive.lock().unwrap().last_min = Some(view.now_min);

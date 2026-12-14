@@ -93,6 +93,7 @@ pub fn get_back_mode() -> String {
 /// "off", "screen" or the id of an effect.
 #[tauri::command]
 pub async fn set_back_mode(app: AppHandle, mode: String) -> Res<()> {
+    crate::camera::manual();
     if mode == "off" {
         stop(&app, true);
         return Ok(());
@@ -105,7 +106,7 @@ fn halt(r: &Running) {
     r.thread.thread().unpark();
 }
 
-fn start(app: &AppHandle, mode: Mode) -> Res<()> {
+pub fn start(app: &AppHandle, mode: Mode) -> Res<()> {
     let mut run = RUN.lock().unwrap();
     if run.as_ref().is_some_and(|r| r.mode == mode) {
         return Ok(());

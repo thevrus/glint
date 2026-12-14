@@ -4,7 +4,7 @@ use crate::adaptive::Adaptive;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-#[derive(Serialize, Deserialize, Clone, Debug)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Preset {
     pub id: String,
@@ -35,6 +35,7 @@ pub struct Config {
     /// A version the user chose to skip: background checks do not open the update window for it.
     pub skip_version: Option<String>,
     pub camera: crate::camera::Camera,
+    pub away: crate::away::Away,
 }
 
 impl Preset {

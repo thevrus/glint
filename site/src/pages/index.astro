@@ -46,13 +46,10 @@ import Lamp from '../components/Lamp.astro';
   }
   :global(html.lit) .headline { color: var(--color-paper); }
 
-  /* The page is the dark room around the render: the same near-black as the
-     render's unlit wall, so the picture's feathered edges dissolve into it.
-     Fine grain keeps the darkest tones from banding. */
+  /* The page is pure black, the same as the render's background, so the lamp
+     floats in it with no edge. */
   .room-base {
-    background:
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-      #050404;
+    background: #000;
   }
 
   /* The render is the lamp alone on pure black. Screened onto the page, its black
